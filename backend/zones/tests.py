@@ -153,3 +153,35 @@ class ZoneSeedTests(TestCase):
         from zones.seed import seed_divisions
         seed_divisions()  # no countries exist -> no crash, no zones
         self.assertEqual(Zone.objects.count(), 0)
+
+
+class ImporterZoneTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+
+    def _preview(self, name):
+        return {
+            'meet': {'name': name, 'date': '2025-05-01', 'pool': 'LCM'},
+            'events': [{
+                'event_name': '100 M Freestyle', 'distance': 100, 'stroke': 'Freestyle',
+                'gender': 'M', 'is_relay': False, 'round_type': 'Finals',
+                'results': [{'swimmer_name': 'Zee ZONE', 'gender': 'M', 'category': '',
+                             'time_centiseconds': 5600, 'birth_year': 0, 'nationality_code': 'EGY'}],
+            }],
+        }
+
+    def test_confirm_creates_meet_with_zone(self):
+        from importer.services import confirm_import
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        confirm_import(self._preview('Zoned Meet'), {}, championship_details={
+            'name': 'Zoned Meet', 'date': '2025-05-01', 'pool': 'LCM',
+            'country': self.eg.id, 'zone': z.id})
+        c = Championship.objects.get(name__iexact='Zoned Meet')
+        self.assertEqual(c.zone_id, z.id)
+
+    def test_confirm_without_zone_is_null(self):
+        from importer.services import confirm_import
+        confirm_import(self._preview('Plain Meet'), {}, championship_details={
+            'name': 'Plain Meet', 'date': '2025-05-01', 'pool': 'LCM', 'country': self.eg.id})
+        c = Championship.objects.get(name__iexact='Plain Meet')
+        self.assertIsNone(c.zone_id)

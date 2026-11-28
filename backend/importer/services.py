@@ -1171,6 +1171,10 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
                     or SubClassification.objects.create(
                         classification=cls_obj, name=sub_name))
                 champ_kwargs['sub_classification_id'] = sub_obj.id
+        # Regional zone (set by the importer when classification is Regional)
+        zone_id = championship_details.get('zone')
+        if zone_id:
+            champ_kwargs['zone_id'] = int(zone_id)
         # Gender display mode
         gd = championship_details.get('gender_display', '')
         if gd:

@@ -127,3 +127,29 @@ class ZoneProfileTests(TestCase):
         names = [m['name'] for m in res['meets']]
         self.assertIn('In', names)
         self.assertNotIn('Out', names)
+
+
+from championships.models import Classification
+from core.models import SiteFeature
+
+
+class ZoneSeedTests(TestCase):
+    def test_seed_is_idempotent_and_counts_match(self):
+        from zones.seed import seed_divisions
+        Country.objects.create(name='Egypt', code='EGY')
+        Country.objects.create(name='Tunisia', code='TUN')
+        Country.objects.create(name='Algeria', code='ALG')
+        Country.objects.create(name='Morocco', code='MAR')
+        seed_divisions()
+        seed_divisions()  # idempotent
+        self.assertEqual(Zone.objects.filter(country__code='EGY').count(), 27)
+        self.assertEqual(Zone.objects.filter(country__code='TUN').count(), 24)
+        self.assertEqual(Zone.objects.filter(country__code='ALG').count(), 58)
+        self.assertEqual(Zone.objects.filter(country__code='MAR').count(), 12)
+        self.assertTrue(Classification.objects.filter(name='Regional').exists())
+        self.assertFalse(SiteFeature.objects.get(key='zones').enabled)
+
+    def test_seed_skips_absent_country(self):
+        from zones.seed import seed_divisions
+        seed_divisions()  # no countries exist -> no crash, no zones
+        self.assertEqual(Zone.objects.count(), 0)

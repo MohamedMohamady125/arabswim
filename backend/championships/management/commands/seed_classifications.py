@@ -3,6 +3,7 @@ from championships.models import Classification, SubClassification
 
 
 CLASSIFICATIONS = {
+    'Regional': [],
     'Arab': [
         'Arab Open Championships',
         'Arab Age Group Championships',

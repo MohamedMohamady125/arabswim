@@ -99,7 +99,7 @@ FEATURE_KEYS = [
     'hall_of_fame', 'coaches', 'news', 'marketplace', 'media',
     'records', 'new_records', 'medals', 'rankings', 'qualifying_times',
     'predictions', 'calendar', 'live', 'compare', 'teams', 'swimmers',
-    'academies',
+    'academies', 'zones',
 ]
 
 # Subfeature keys use dot notation, e.g. 'fed.tab.board', 'club.tab.training',

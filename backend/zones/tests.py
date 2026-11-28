@@ -55,3 +55,27 @@ class ZoneApiTests(TestCase):
         self.client.post('/api/v1/zone-board-members/', {'zone': z.id, 'name': 'N', 'role': 'President'})
         res = self.client.get(f'/api/v1/zone-board-members/?zone={z.id}')
         self.assertEqual(len(res.json()), 1)
+
+
+from championships.models import Championship
+
+
+class ChampionshipZoneTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EG')
+
+    def test_championship_zone_set_null_on_zone_delete(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        c = Championship.objects.create(name='M', date='2025-01-01', pool='LCM', country=self.eg, zone=z)
+        z.delete()
+        c.refresh_from_db()
+        self.assertIsNone(c.zone_id)
+
+    def test_list_serializer_exposes_zone_name(self):
+        z = Zone.objects.create(country=self.eg, name='Giza')
+        Championship.objects.create(name='M2', date='2025-01-02', pool='LCM', country=self.eg, zone=z)
+        res = self.client.get('/api/v1/championships/')
+        body = res.json()
+        rows = body.get('results', body) if isinstance(body, dict) else body
+        row = [r for r in rows if r['name'] == 'M2'][0]
+        self.assertEqual(row['zone_name'], 'Giza')

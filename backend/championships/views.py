@@ -50,7 +50,7 @@ class ChampionshipPagination(PageNumberPagination):
 
 
 class ChampionshipViewSet(viewsets.ModelViewSet):
-    queryset = Championship.objects.select_related('country', 'classification', 'sub_classification')
+    queryset = Championship.objects.select_related('country', 'classification', 'sub_classification', 'zone')
     pagination_class = ChampionshipPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name']
@@ -256,6 +256,7 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
                                'round': key[3], 'count': r['n'], 'last': r['last']}
 
         groups = {}
+        club_meet = bool(champ.classification_id) and champ.classification.name in ('National', 'Other', 'University', 'School')
         medals = (Medal.objects
                   .filter(championship=champ, result__isnull=False, scope='CATEGORY')
                   .select_related('result', 'result__swimmer', 'swimmer', 'event', 'nationality'))
@@ -278,7 +279,9 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             g['medals'].append({
                 'type': m.medal_type,
                 'swimmer_id': None if m.swimmer.is_relay_team else m.swimmer_id,
-                'name': (nat.name if nat and m.swimmer.is_relay_team else m.swimmer.name),
+                # a relay team is a nation at a meet between nations, a club at
+                # a national or club meet (its own name, never the country's)
+                'name': (nat.name if nat and m.swimmer.is_relay_team and not club_meet else m.swimmer.name),
                 'code': nat.code if nat else None,
                 'time': res.formatted_time,
                 'cs': res.time_centiseconds or 0,

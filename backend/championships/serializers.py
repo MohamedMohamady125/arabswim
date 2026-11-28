@@ -30,10 +30,11 @@ class ChampionshipListSerializer(serializers.ModelSerializer):
     end_date = serializers.DateField(format='%d/%m/%Y', allow_null=True)
     classification_name = serializers.CharField(source='classification.name', read_only=True, default=None)
     sub_classification_name = serializers.CharField(source='sub_classification.name', read_only=True, default=None)
+    zone_name = serializers.CharField(source='zone.name', read_only=True, default=None)
 
     class Meta:
         model = Championship
-        fields = ['id', 'name', 'date', 'end_date', 'pool', 'meet_category', 'country', 'country_detail',
+        fields = ['id', 'name', 'date', 'end_date', 'pool', 'meet_category', 'country', 'country_detail', 'zone', 'zone_name',
                   'location', 'classification_category', 'classification', 'sub_classification',
                   'classification_name', 'sub_classification_name',
                   'website', 'policy_pdf', 'live_results_url', 'meet_guide_pdf', 'meet_photo',

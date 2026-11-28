@@ -28,6 +28,8 @@ class Team(models.Model):
     is_academy = models.BooleanField(default=False)
     # Admin set this club's country by hand — imports must never change it
     country_manually_set = models.BooleanField(default=False)
+    # The regional zone this club belongs to (admin-tagged; imports never set it)
+    zone = models.ForeignKey('zones.Zone', on_delete=models.SET_NULL, null=True, blank=True, related_name='clubs')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

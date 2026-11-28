@@ -57,6 +57,8 @@ class Championship(models.Model):
     classification_category = models.ForeignKey(ClassificationCategory, on_delete=models.SET_NULL, blank=True, null=True)
     classification = models.ForeignKey(Classification, on_delete=models.SET_NULL, blank=True, null=True)
     sub_classification = models.ForeignKey(SubClassification, on_delete=models.SET_NULL, blank=True, null=True)
+    # Set when a meet is classified Regional and a zone chosen in the importer.
+    zone = models.ForeignKey('zones.Zone', on_delete=models.SET_NULL, blank=True, null=True, related_name='championships')
     pdf_file = models.FileField(upload_to='championships/pdfs/', blank=True, null=True)
     website = models.URLField(max_length=500, blank=True, default='')
     policy_pdf = models.FileField(upload_to='championships/policies/', blank=True, null=True)

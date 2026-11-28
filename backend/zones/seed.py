@@ -55,6 +55,7 @@ def seed_divisions():
             _, was_created = Zone.objects.get_or_create(country=country, name=name)
             created += int(was_created)
 
-    Classification.objects.get_or_create(name='Regional')
+    if not Classification.objects.filter(name__iexact='Regional').exists():
+        Classification.objects.create(name='Regional')
     SiteFeature.objects.get_or_create(key='zones', defaults={'enabled': False})
     return created

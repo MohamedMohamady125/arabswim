@@ -1171,10 +1171,15 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
                     or SubClassification.objects.create(
                         classification=cls_obj, name=sub_name))
                 champ_kwargs['sub_classification_id'] = sub_obj.id
-        # Regional zone (set by the importer when classification is Regional)
-        zone_id = championship_details.get('zone')
-        if zone_id:
-            champ_kwargs['zone_id'] = int(zone_id)
+        # Regional zone — only when classification is Regional, the id is a
+        # real zone, and it belongs to the meet's country (stale / cross-country
+        # / malformed ids are ignored rather than crashing the import).
+        zone_raw = str(championship_details.get('zone') or '').strip()
+        if zone_raw.isdigit() and cls_obj and (cls_obj.name or '').strip().lower() == 'regional':
+            from zones.models import Zone
+            zone = Zone.objects.filter(pk=int(zone_raw), country=meet_country).first()
+            if zone:
+                champ_kwargs['zone_id'] = zone.id
         # Gender display mode
         gd = championship_details.get('gender_display', '')
         if gd:

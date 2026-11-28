@@ -59,7 +59,7 @@ class TeamCreateUpdateSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'country', 'logo', 'banner', 'founded_year', 'description',
                   'website', 'address', 'email', 'phone', 'is_national_team', 'is_academy',
                   'instagram_url', 'facebook_url', 'youtube_url', 'tiktok_url', 'x_url',
-                  'trophies_data']
+                  'zone', 'trophies_data']
 
     def validate(self, attrs):
         from core.social import clean_social_fields

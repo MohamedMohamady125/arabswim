@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { X, Camera, Landmark, Medal, Star, Trophy, User, Users, Waves } from 'lucide-react'
 import { getTeamProfile, getTeamMedals, getTeamTimes, updateTeam, getBoardMembers, createBoardMember, updateBoardMember, deleteBoardMember, getTeams } from '../api/teams'
+import { getZones } from '../api/zones'
 import { getArticles, createArticle } from '../api/news'
 import { getAlbums, createAlbum } from '../api/media'
 import { getCoaches, createCoach, updateCoach, deleteCoach } from '../api/coaches'
@@ -23,6 +24,7 @@ import TrainingCalendar from '../components/TrainingCalendar'
 import { nameTie, formatDate, formatNumber, formatPoints, formatTime, mediaUrl, poolLabel, recordEventLabel } from '../utils'
 import { mulberry32, pickHighlights } from '../utils/highlightShuffle'
 import { ClubLogo, SwimmerMedalsByMeet, DepthTab, RecordsTab } from '../components/team/TeamWidgets'
+import { PredictionTab, ProgressionTab } from '../components/team/TeamOutlook'
 import Pic from '../components/Pic'
 import RosterGrid from '../components/RosterGrid'
 
@@ -123,6 +125,7 @@ function EditClubModal({ team, countries, onClose, onSaved }) {
   const [form, setForm] = useState({
     name: team.name || '',
     country: team.country || '',
+    zone: team.zone || '',
     founded_year: team.founded_year || '',
     description: team.description || '',
     website: team.website || '',
@@ -144,13 +147,24 @@ function EditClubModal({ team, countries, onClose, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const [zoneOpts, setZoneOpts] = useState([])
+  useEffect(() => {
+    if (!isAdmin || !form.country) { setZoneOpts([]); return }
+    let alive = true
+    getZones({ country: form.country, page_size: 300 })
+      .then((r) => { if (alive) setZoneOpts(r.data?.results || r.data || []) })
+      .catch(() => { if (alive) setZoneOpts([]) })
+    return () => { alive = false }
+  }, [isAdmin, form.country])
 
   const save = async () => {
     if (!form.name.trim()) { setErr('Name is required'); return }
     setBusy(true); setErr('')
     try {
       const fd = new FormData()
-      Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'string' ? v.trim() : v))
+      Object.entries(form).forEach(([k, v]) => { if (k !== 'zone') fd.append(k, typeof v === 'string' ? v.trim() : v) })
+      // zone FK: send only when chosen (clearing is done via Django admin)
+      if (form.zone) fd.append('zone', form.zone)
       if (logo) fd.append('logo', logo)
       if (banner) fd.append('banner', banner)
       fd.append('trophies_data', JSON.stringify(trophies.filter((t) => t.name && t.year)))
@@ -173,6 +187,12 @@ function EditClubModal({ team, countries, onClose, onSaved }) {
             <select className="select" style={{ width: '100%' }} value={form.country} onChange={set('country')}>
               <option value="">Select country…</option>
               {(countries || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Zone (regional)">
+            <select className="select" style={{ width: '100%' }} value={form.zone} onChange={set('zone')} disabled={!form.country}>
+              <option value="">{form.country ? 'No zone' : 'Pick a country first'}</option>
+              {zoneOpts.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
             </select>
           </Field>
         </div>
@@ -473,81 +493,6 @@ function AlbumModal({ team, onClose, onSaved }) {
   )
 }
 
-// ── Prediction tab ───────────────────────────────────────────
-
-function PredictionTab({ id }) {
-  const [pool, setPool] = useState('LCM')
-  const [data, setData] = useState(null)
-  // SCM-only clubs would land on an empty LCM default — fall back once
-  const [autoPool, setAutoPool] = useState(true)
-
-  useEffect(() => {
-    let alive = true
-    setData(null)
-    getTeamPrediction(id, { pool })
-      .then((res) => {
-        if (!alive) return
-        if (autoPool && pool === 'LCM' && !(res.data?.items || []).length) { setAutoPool(false); setPool('SCM'); return }
-        setData(res.data)
-      })
-      .catch(() => { if (alive) setData({ items: [] }) })
-    return () => { alive = false }
-  }, [id, pool]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const items = data?.items || []
-  return (
-    <div className="pad-lg">
-      <TabHeading title="Next-Season Projection" />
-      <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--color-neutral-700)', margin: '-8px 0 16px' }}>
-        Linear trend over each swimmer's seasonal bests — a forecast, not a promise
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-        <Seg options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]} value={pool} onChange={(v) => { setAutoPool(false); setPool(v) }} />
-      </div>
-      {data === null ? (
-        <Loading label="Crunching seasons" />
-      ) : items.length === 0 ? (
-        <Empty label="Not enough multi-season data to project" hint="A projection needs best times from more than one season. Try the other pool." />
-      ) : (
-        <div className="rule-t">
-          {items.map((p, i) => {
-            const improving = p.trend === 'improving'
-            const declining = p.trend === 'declining'
-            const color = improving ? 'var(--asw-fast)' : declining ? 'var(--asw-slow)' : 'var(--color-neutral-500)'
-            return (
-              <div key={`${p.swimmer_id}-${p.event_id}`} className="hair-b asw-fade-up" style={{ padding: '13px 0', borderLeft: `4px solid ${color}`, paddingLeft: 12, animationDelay: `${Math.min(i * 40, 400)}ms` }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  <div>
-                    <Link to={`/swimmers/${p.swimmer_id}`} style={{ color: 'inherit', textDecoration: 'none', fontWeight: 700, fontSize: 14, padding: '8px 0' }}>{p.swimmer_name}</Link>
-                    <span className="text-muted" style={{ fontSize: 13 }}> · {p.event_name}</span>
-                  </div>
-                  <span className="tag" style={{ background: color, color: '#fff', border: 0 }}>
-                    {improving ? 'IMPROVING' : declining ? 'AT RISK' : 'STEADY'}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
-                  <span>
-                    <span className="micro" style={{ display: 'block' }}>Current best</span>
-                    <span className="asw-time" style={{ fontSize: 16 }}>{p.current_best}</span>
-                  </span>
-                  <span>
-                    <span className="micro" style={{ display: 'block' }}>Projected {p.target_year}</span>
-                    <span className="asw-time" style={{ fontSize: 16, fontWeight: 800, color }}>{p.predicted}</span>
-                  </span>
-                  <span className="asw-num" style={{ fontSize: 12, fontWeight: 700, color }}>
-                    {p.delta_cs <= 0 ? '−' : '+'}{formatTime(Math.abs(p.delta_cs))} ({Math.abs(p.delta_pct)}%)
-                  </span>
-                  <span className="micro">{p.seasons.map((s) => `${s.year}: ${s.best}`).join(' · ')}</span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── Progression tab (date-based chart, fed styling) ──────────
 
 const STROKES = [
@@ -558,91 +503,6 @@ const STROKES = [
   { value: 'Individual Medley', label: 'IM' },
 ]
 const LINE_HEX = ['var(--color-accent-800)', 'var(--color-accent-2)', 'var(--color-accent-800)', 'var(--color-accent-400)', 'var(--color-accent-800)', 'var(--color-accent-800)', 'var(--color-accent-300)', 'var(--color-accent-800)']
-
-function TeamProgressionChart({ lines }) {
-  const allPoints = lines.flatMap((l) => l.points || [])
-  if (allPoints.length === 0) return <Empty label="No progression data for this stroke" hint="Try another stroke or the other pool." />
-  const ts = (d) => new Date(d).getTime()
-  const csValues = allPoints.map((p) => p.time_cs).filter(Boolean)
-  const minCs = Math.min(...csValues)
-  const maxCs = Math.max(...csValues)
-  const range = maxCs - minCs || 1
-  const dates = allPoints.map((p) => ts(p.date))
-  const minD = Math.min(...dates)
-  const maxD = Math.max(...dates)
-  const spanD = maxD - minD || 1
-  const W = 620; const H = 220; const pL = 70; const pR = 20; const pT = 10; const pB = 30
-  const x = (d) => pL + ((ts(d) - minD) / spanD) * (W - pL - pR)
-  const y = (cs) => pT + ((cs - minCs) / range) * (H - pT - pB)
-  const fmtAxis = (cs) => {
-    const m = Math.floor(cs / 6000); const s = Math.floor((cs % 6000) / 100); const c = Math.round(cs % 100)
-    return m ? `${m}:${String(s).padStart(2, '0')}` : `${s}.${String(c).padStart(2, '0')}`
-  }
-  const yearLabels = [...new Set(allPoints.map((p) => new Date(p.date).getFullYear()))].sort()
-  return (
-    <div className="table-scroll">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Time progression, ${Math.min(...yearLabels)} to ${Math.max(...yearLabels)}: ${lines.map((l) => l.event_name).join(', ')}`} style={{ width: '100%', maxWidth: 640, height: 'auto' }}>
-        {Array.from({ length: 4 }, (_, i) => {
-          const cs = minCs + (range * i) / 3
-          const yy = y(cs)
-          return <g key={i}><line x1={pL} x2={W - pR} y1={yy} y2={yy} stroke="var(--color-neutral-300)" /><text x={pL - 8} y={yy + 4} textAnchor="end" fill="var(--color-neutral-700)" fontSize="11" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtAxis(cs)}</text></g>
-        })}
-        {yearLabels.map((yr) => (
-          <text key={yr} x={x(`${yr}-07-01`)} y={H - 4} textAnchor="middle" fill="var(--color-neutral-700)" fontSize="11">{yr}</text>
-        ))}
-        {lines.map((line, li) => {
-          const pts = (line.points || []).filter((p) => p.time_cs)
-          if (pts.length < 2) return null
-          const d = smoothPath(pts.map((p) => [x(p.date), y(p.time_cs)]))
-          return <path key={d} d={d} pathLength="1" className="asw-draw" fill="none" stroke={LINE_HEX[li % LINE_HEX.length]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        })}
-        <g className="asw-chart-dots">
-        {lines.map((line, li) => (line.points || []).filter((p) => p.time_cs).map((p, pi) => (
-          <circle key={`${li}-${pi}`} cx={x(p.date)} cy={y(p.time_cs)} r={3} fill={LINE_HEX[li % LINE_HEX.length]}>
-            <title>{line.event_name} · {p.time} · {p.swimmer} · {p.meet}</title>
-          </circle>
-        )))}
-        </g>
-      </svg>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 8, justifyContent: 'center' }}>
-        {lines.map((l, i) => <span key={i} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: LINE_HEX[i % LINE_HEX.length], display: 'inline-block' }} />{l.event_name}</span>)}
-      </div>
-    </div>
-  )
-}
-
-function ProgressionTab({ id }) {
-  const [stroke, setStroke] = useState('Freestyle')
-  const [pool, setPool] = useState('LCM')
-  const [lines, setLines] = useState(null)
-  // SCM-only clubs would land on an empty LCM default — fall back once
-  const [autoPool, setAutoPool] = useState(true)
-
-  useEffect(() => {
-    let alive = true
-    setLines(null)
-    getTeamProgression(id, { stroke, pool })
-      .then((r) => {
-        if (!alive) return
-        const rows = Array.isArray(r.data) ? r.data : []
-        if (autoPool && pool === 'LCM' && !rows.some((l) => (l.points || []).length)) { setAutoPool(false); setPool('SCM'); return }
-        setLines(rows)
-      })
-      .catch(() => alive && setLines([]))
-    return () => { alive = false }
-  }, [id, stroke, pool]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <div className="pad-lg">
-      <TabHeading title="Time Progression" />
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 20 }}>
-        <Seg options={STROKES} value={stroke} onChange={setStroke} />
-        <Seg options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]} value={pool} onChange={(v) => { setAutoPool(false); setPool(v) }} />
-      </div>
-      {lines === null ? <Loading label="Loading progression" /> : <TeamProgressionChart lines={lines} />}
-    </div>
-  )
-}
 
 // ── Squad depth tab (how many swimmers per event + strongest few) ─
 
@@ -1033,7 +893,7 @@ function CompareTab({ team, profile, stats, records, ranking = [] }) {
     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ width: 26, height: 26, borderRadius: '50%', background: '#fff', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         {t?.logo
-          ? <Pic kind="logo" w={96} src={t.logo} />
+          ? <Pic kind="logo" round w={96} src={t.logo} />
           : <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--color-accent-800)' }}>{acronym(t?.name)}</span>}
       </span>
       {t?.name}
@@ -1077,6 +937,32 @@ function CompareTab({ team, profile, stats, records, ranking = [] }) {
 }
 
 // ── Page ─────────────────────────────────────────────────────
+
+/* Trophies as a short list: the newest six, the rest one tap away
+   (Miller's Law), each on one line with its year at the end. */
+function TrophyList({ trophies }) {
+  const [all, setAll] = useState(false)
+  const sorted = [...trophies].sort((x, y) => (y.year || 0) - (x.year || 0))
+  const shown = all ? sorted : sorted.slice(0, 6)
+  return (
+    <>
+      <div className="ov-trophy-list">
+        {shown.map((t, i) => (
+          <div key={t.id ?? i} className="ov-trophy">
+            <Trophy size={18} aria-hidden="true" />
+            <span className="ov-trophy-name">{t.name}</span>
+            <span className="ov-trophy-year asw-num">{t.year}</span>
+          </div>
+        ))}
+      </div>
+      {sorted.length > 6 && (
+        <button type="button" className="ov-more" style={{ marginTop: 10 }} onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? 'Show fewer' : 'Show all trophies'}
+        </button>
+      )}
+    </>
+  )
+}
 
 export default function TeamDetail() {
   const { id } = useParams()
@@ -1242,6 +1128,9 @@ export default function TeamDetail() {
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
     </span>
   )
+  const heroLinkIcon = (d) => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+  )
   const contactRow = (ic, content) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, fontWeight: 600, color: navy }}>
       {ic}{content}
@@ -1317,14 +1206,15 @@ export default function TeamDetail() {
           no longer zoomed out on phone, so its type and 16px gutter match the
           swimmer profile exactly. */}
       <div className="swimmer-back"><BackLink to={team.is_academy ? '/academies' : '/teams'}>All {team.is_academy ? 'academies' : 'clubs'}</BackLink></div>
-      {/* ===== club header ===== */}
-      <div className="rule-b" style={{ position: 'relative', overflow: 'hidden', background: 'var(--color-bg)' }}>
-        <style>{`
-          @media (max-width: 760px) {
-            .fed-hero-photo { display: none; }
-            .fed-hero-flag { width: 108px !important; height: 108px !important; }
-          }
-        `}</style>
+      {/* ===== club header =====
+          A navy band built around the crest: the logo is the largest thing on
+          it (Von Restorff), the name beside it, and the facts that place the
+          club on one line under the name (Proximity). With no cover photo the
+          crest returns as a faint mark at the far edge. */}
+      <header className="th-hero">
+        {team.logo && !team.banner && !roster.some((s) => s.photo) && (
+          <div className="th-hero-mark" aria-hidden="true"><Pic kind="logo" round w={512} src={team.logo} /></div>
+        )}
         <FedHeroPhoto
           // the page's own cover photo wins; otherwise a photo is picked from its swimmers and news
           candidates={team.banner ? [team.banner] : roster.map((s) => s.photo)}
@@ -1335,51 +1225,45 @@ export default function TeamDetail() {
             return own.length || roster.some((s) => s.photo) ? own : countryNews.map((a) => a?.cover_image)
           })()}
         />
-        <div className="pad-lg" style={{ position: 'relative' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 24, flexWrap: 'wrap' }}>
-            {/* Circular logo — adapts to the artwork (solid or transparent) */}
-            <ClubLogo src={team.logo} name={team.name} ring={navy} />
-            <div className="swimmer-head-info" style={{ flex: 1, maxWidth: 560 }}>
-              <div className="kicker" style={{ marginBottom: 6 }}>{kickerText}</div>
-              <h1 style={{ margin: 0, letterSpacing: '-0.03em', overflowWrap: 'anywhere', fontSize: (team.name || '').length > 25 ? 'clamp(20px, 4vw, 32px)' : undefined }}>
-                {team.name}
-              </h1>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap', fontSize: 13, color: 'var(--color-neutral-700)', whiteSpace: 'nowrap' }}>
-                <Flag code={team.country_detail?.code} name={team.country_detail?.name} />
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>{team.country_detail?.name}</span>
-                  {team.founded_year ? <span aria-hidden="true" style={{ color: 'var(--color-neutral-400)' }}>·</span> : null}
-                </span>
-                {team.founded_year ? <span className="asw-num" style={{ fontWeight: 600 }}>Est. {team.founded_year}</span> : null}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-                {team.phone && contactRow(
-                  heroIcon(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />),
-                  <span className="asw-num">{team.phone}</span>)}
-                {team.email && contactRow(
-                  heroIcon(<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>),
-                  <span>{team.email}</span>)}
-                {team.website && contactRow(
-                  heroIcon(<><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></>),
-                  <a href={/^https?:/.test(team.website) ? team.website : `https://${team.website}`}
-                    target="_blank" rel="noreferrer" style={{ color: navy, textDecoration: 'none', padding: '6px 0', margin: '-6px 0' }}>
-                    {team.website.replace(/^https?:\/\//, '')}
-                  </a>)}
-                {/* Occam's Razor: the country is already in the line above — the pin row is for a real address */}
-                {team.address && contactRow(
-                  heroIcon(<><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></>),
-                  <span>{team.address}</span>)}
-              </div>
-              <SocialLinks source={team} name={team.name} style={{ marginTop: 14 }} />
+        <div className="th-hero-in">
+          <ClubLogo src={team.logo} name={team.name} ring="var(--color-surface)" size={148} />
+          <div className="th-hero-main">
+            <div className="th-hero-kicker">{kickerText}</div>
+            <h1 className="th-hero-name" style={(team.name || '').length > 25 ? { fontSize: 'clamp(22px, 3.4vw, 34px)' } : undefined}>{team.name}</h1>
+            <div className="th-hero-meta">
+              <span className="th-hero-country"><Flag code={team.country_detail?.code} name={team.country_detail?.name} />{team.country_detail?.name}</span>
+              {team.address && <span>{team.address}</span>}
+              {team.founded_year ? <span className="asw-num">Est. {team.founded_year}</span> : null}
             </div>
-            {canManage && (
-              <div className="swimmer-hero-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', right: 32 }}>
-                <button type="button" className="btn btn-primary" style={{ fontSize: 12 }} onClick={() => setModal({ type: 'club' })}>Edit {kind}</button>
+            {(team.website || team.phone || team.email) && (
+              <div className="th-hero-links">
+                {team.website && (
+                  <a className="th-hero-link" target="_blank" rel="noreferrer" href={/^https?:/.test(team.website) ? team.website : `https://${team.website}`}>
+                    {heroLinkIcon(<><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></>)}
+                    {team.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                  </a>
+                )}
+                {team.phone && (
+                  <a className="th-hero-link asw-num" href={`tel:${String(team.phone).replace(/[^+\d]/g, '')}`}>
+                    {heroLinkIcon(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />)}
+                    {team.phone}
+                  </a>
+                )}
+                {team.email && (
+                  <a className="th-hero-link" href={`mailto:${team.email}`}>
+                    {heroLinkIcon(<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>)}
+                    {team.email}
+                  </a>
+                )}
               </div>
             )}
+            <SocialLinks source={team} name={team.name} style={{ marginTop: 14 }} />
           </div>
+          {canManage && (
+            <button type="button" className="btn th-hero-edit" onClick={() => setModal({ type: 'club' })}>Edit {kind}</button>
+          )}
         </div>
-      </div>
+      </header>
 
       <OwnerWelcome
         show={canManage && !isAdmin}
@@ -1456,7 +1340,7 @@ export default function TeamDetail() {
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-accent-800)', marginTop: 3, overflowWrap: 'anywhere' }}>{value || '—'}</div>
           </div>
         )
-        const newsItems = articles.slice(0, 3)
+        const newsItems = articles.slice(0, 4)
         const hIcon = { width: 56, height: 56, borderRadius: 0, background: 'var(--color-accent-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0, margin: '6px 0 6px 4px' }
         const cardBox = { borderRadius: 0, background: '#fff', border: '1px solid var(--color-divider)', padding: '20px 22px' }
         const cardTitle = (text) => (
@@ -1539,28 +1423,13 @@ export default function TeamDetail() {
               })}
             </div>
 
-            <div className="m-col1" style={{ display: 'grid', gridTemplateColumns: '1fr 352px', gap: 24, alignItems: 'start', paddingTop: 18 }}>
-              {/* LEFT: About, then news and trophies only when they exist */}
-              <div style={{ display: 'grid', gap: 16 }}>
-                {showAbout && (
-                <div style={cardBox}>
-                  {cardTitle(`About ${team.name}`)}
-                  {team.description
-                    ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: 'var(--color-neutral-800)', whiteSpace: 'pre-line', maxWidth: '70ch' }}>{team.description}</p>
-                    : (
-                      /* Zeigarnik Effect: an unfinished profile shows what is missing */
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-                        <div style={{ fontSize: 14, color: 'var(--color-neutral-700)' }}>
-                          Profile {[team.description, team.logo, team.founded_year, team.address || team.website || team.phone || team.email].filter(Boolean).length} of 4 complete: description, logo, founding year, contact details.
-                        </div>
-                        <button type="button" className="btn btn-secondary" style={{ fontSize: 13, minHeight: 40 }} onClick={() => setModal({ type: 'club' })}>Complete the profile</button>
-                      </div>
-                    )}
-                </div>
-                )}
-
+            {/* Overview grid. About opens the page, the two rankings sit side
+                by side at one height, the highlights share a row with a
+                compact news list, trophies close as a short list.
+                Every row fills the width, so no card leaves a blank beside it. */}
+            <div className="ov">
                 {(topPerf.length > 0 || topMedal.length > 0) && (
-                  <div className="m-col1" style={{ display: 'grid', gridTemplateColumns: topPerf.length && topMedal.length ? '1fr 1fr' : '1fr', gap: 16 }}>
+                  <div className="m-col1 ov-lists" style={{ display: 'grid', gridTemplateColumns: topPerf.length && topMedal.length ? '1fr 1fr' : '1fr', gap: 16 }}>
                     {topPerf.length > 0 && (
                       <div style={cardBox}>
                         {cardTitle('Top performances')}
@@ -1578,37 +1447,53 @@ export default function TeamDetail() {
                   </div>
                 )}
 
+                {showAbout && (
+                <div className="ov-about" style={cardBox}>
+                  {cardTitle(`About ${team.name}`)}
+                  {team.description
+                    ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: 'var(--color-neutral-800)', whiteSpace: 'pre-line' }}>{team.description}</p>
+                    : (
+                      /* Zeigarnik Effect: an unfinished profile shows what is missing */
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: 14, color: 'var(--color-neutral-700)' }}>
+                          Profile {[team.description, team.logo, team.founded_year, team.address || team.website || team.phone || team.email].filter(Boolean).length} of 4 complete: description, logo, founding year, contact details.
+                        </div>
+                        <button type="button" className="btn btn-secondary" style={{ fontSize: 13, minHeight: 40 }} onClick={() => setModal({ type: 'club' })}>Complete the profile</button>
+                      </div>
+                    )}
+                </div>
+                )}
+
                 {newsItems.length > 0 ? (
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, margin: '6px 2px 10px' }}>
+                  <div className="ov-news" style={cardBox}>
+                    <div className="ov-news-head">
                       {cardTitle('Latest news')}
-                      <button type="button" onClick={() => goTab('news')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--color-accent-800)', padding: '8px 0', minHeight: 32 }}>All news →</button>
+                      <button type="button" className="ov-more" onClick={() => goTab('news')}>All news →</button>
                     </div>
-                    <div className="m-col2" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-                      {newsItems.map(newsCard)}
-                    </div>
+                    {newsItems.map((a) => (
+                      <Link key={a.id} className="ov-news-row" to={`/news/${a.id}`}>
+                        <span className="ov-news-date asw-num">{usDate(a.published_at || a.created_at)}</span>
+                        <span className="ov-news-text">
+                          <span className="ov-news-title" dir="auto">{a.title}</span>
+                          {a.body ? <span className="ov-news-excerpt" dir="auto">{String(a.body).replace(/\s+/g, ' ').slice(0, 220)}</span> : null}
+                        </span>
+                        <span className="ov-news-go" aria-hidden="true">→</span>
+                      </Link>
+                    ))}
                   </div>
                 ) : canManage ? (
-                  <div style={{ ...cardBox, border: '1.5px dashed var(--color-neutral-400)', boxShadow: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                  <div className="ov-news" style={{ ...cardBox, border: '1.5px dashed var(--color-neutral-400)', boxShadow: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
                     <div style={{ fontSize: 14, color: 'var(--color-neutral-700)' }}>No news yet. Articles you publish appear here.</div>
                     <button type="button" className="btn btn-secondary" style={{ fontSize: 13, minHeight: 40 }} onClick={() => goTab('news')}>Go to news</button>
                   </div>
                 ) : null}
 
                 {trophies.length > 0 && (
-                  <div style={cardBox}>
-                    {cardTitle(`Trophies · ${trophies.length}`)}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-                      {trophies.map((t, i) => (
-                        <div key={t.id ?? i} style={{ border: '1px solid var(--color-neutral-300)', borderLeft: '4px solid var(--asw-gold)', borderRadius: 0, padding: '12px 16px', background: '#fff' }}>
-                          <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--color-accent-800)' }}><Trophy size={20} aria-hidden="true" /> {t.name}</div>
-                          <div className="asw-num" style={{ fontWeight: 800, fontSize: 13, marginTop: 4, color: 'var(--color-neutral-700)' }}>{t.year}</div>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="ov-trophies" style={cardBox}>
+                    {cardTitle('Trophies')}
+                    <TrophyList trophies={trophies} />
                   </div>
                 )}
-              </div>
 
               {/* RIGHT: Highlight cards — random 4 from a pool of ~11 ideas,
                   reshuffled every visit, distinct swimmers within a set */}
@@ -1662,8 +1547,8 @@ export default function TeamDetail() {
                 return (
                   picked.length === 0 ? null : (
                   /* same card frame as About, so the two columns start on one line and their titles align */
-                  <div className="team-hl" style={{ ...cardBox, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {cardTitle('Highlights')}
+                  <div className="team-hl" style={{ ...cardBox }}>
+                    <div className="team-hl-title">{cardTitle('Highlights')}</div>
                     {picked.map((c) => <div key={c.key}>{c.render()}</div>)}
                   </div>
                   )
@@ -1891,7 +1776,7 @@ export default function TeamDetail() {
       /></div>}
 
       {/* ===== PROGRESSION ===== */}
-      {tab === 'progression' && <div className="m-zoom team-dense"><ProgressionTab id={id} /></div>}
+      {tab === 'progression' && <ProgressionTab id={id} teamName={team.name} />}
 
       {/* ===== SQUAD DEPTH ===== */}
       {tab === 'depth' && <div className="m-zoom team-dense"><DepthTab id={id} kind={kind} /></div>}
@@ -1910,8 +1795,8 @@ export default function TeamDetail() {
           </div>
           {rankingRows.length === 0 ? <Empty label="No ranking yet" hint="Teams appear here once they have won medals." /> : (() => {
             const badge = (r, size) => (
-              <span style={{ width: size, height: size, borderRadius: '50%', flex: 'none', overflow: 'hidden', background: 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: size * 0.34, color: 'var(--color-accent-800)' }}>
-                {r.logo ? <Pic kind="logo" w={96} src={r.logo} /> : acronym(r.team_name).slice(0, 2)}
+              <span style={{ width: size, height: size, borderRadius: '50%', flex: 'none', overflow: 'hidden', background: r.logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: size * 0.34, color: 'var(--color-accent-800)' }}>
+                {r.logo ? <Pic kind="logo" round w={96} src={r.logo} /> : acronym(r.team_name).slice(0, 2)}
               </span>
             )
             return (
@@ -2030,7 +1915,7 @@ export default function TeamDetail() {
       {tab === 'compare' && <div className="m-zoom team-dense"><CompareTab team={team} profile={profile} stats={stats} records={records} ranking={rankingRows} /></div>}
 
       {/* ===== PREDICTION ===== */}
-      {tab === 'prediction' && <div className="m-zoom team-dense"><PredictionTab id={id} /></div>}
+      {tab === 'prediction' && <PredictionTab id={id} teamName={team.name} />}
 
       {/* ===== MULTIMEDIA ===== */}
       {tab === 'multimedia' && (

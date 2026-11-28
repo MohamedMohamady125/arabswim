@@ -172,10 +172,12 @@ class ImporterZoneTests(TestCase):
 
     def test_confirm_creates_meet_with_zone(self):
         from importer.services import confirm_import
+        from championships.models import Classification
+        reg = Classification.objects.get_or_create(name='Regional')[0]
         z = Zone.objects.create(country=self.eg, name='Cairo')
         confirm_import(self._preview('Zoned Meet'), {}, championship_details={
             'name': 'Zoned Meet', 'date': '2025-05-01', 'pool': 'LCM',
-            'country': self.eg.id, 'zone': z.id})
+            'country': self.eg.id, 'classification': reg.id, 'zone': z.id})
         c = Championship.objects.get(name__iexact='Zoned Meet')
         self.assertEqual(c.zone_id, z.id)
 
@@ -185,3 +187,89 @@ class ImporterZoneTests(TestCase):
             'name': 'Plain Meet', 'date': '2025-05-01', 'pool': 'LCM', 'country': self.eg.id})
         c = Championship.objects.get(name__iexact='Plain Meet')
         self.assertIsNone(c.zone_id)
+
+
+class ZoneReviewFixTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.qa = Country.objects.create(name='Qatar', code='QAT')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False)
+
+    def _preview(self, name):
+        return {
+            'meet': {'name': name, 'date': '2025-02-01', 'pool': 'LCM'},
+            'events': [{
+                'event_name': '100 M Freestyle', 'distance': 100, 'stroke': 'Freestyle',
+                'gender': 'M', 'is_relay': False, 'round_type': 'Finals',
+                'results': [{'swimmer_name': 'Zed ZEE', 'gender': 'M', 'category': '',
+                             'time_centiseconds': 5600, 'birth_year': 0, 'nationality_code': 'EGY'}],
+            }],
+        }
+
+    def test_roster_is_current_club_case_insensitive(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        Team.objects.create(name='Cairo Club', country=self.eg, zone=z)
+        champ = Championship.objects.create(name='M', date='2025-01-01', pool='LCM', country=self.eg)
+        s_in = Swimmer.objects.create(name='Keep', sex='M', nationality=self.eg, club='cairo club')
+        s_moved = Swimmer.objects.create(name='Moved', sex='M', nationality=self.eg, club='Other Club')
+        Result.objects.create(swimmer=s_moved, championship=champ, event=self.ev,
+                              round_type='Finals', category='', team='Cairo Club', time_centiseconds=5600)
+        res = self.client.get(f'/api/v1/zones/{z.id}/profile/').json()
+        names = [r['name'] for r in res['roster']]
+        self.assertIn('Keep', names)
+        self.assertNotIn('Moved', names)
+
+    def test_country_filter_non_numeric_safe(self):
+        res = self.client.get('/api/v1/zones/?country=abc')
+        self.assertEqual(res.status_code, 200)
+
+    def _confirm(self, name, **details):
+        from importer.services import confirm_import
+        d = {'name': name, 'date': '2025-02-01', 'pool': 'LCM', 'country': self.eg.id}
+        d.update(details)
+        confirm_import(self._preview(name), {}, championship_details=d)
+        return Championship.objects.get(name__iexact=name)
+
+    def test_import_zone_ignored_when_not_regional(self):
+        from championships.models import Classification
+        nat = Classification.objects.create(name='National')
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        c = self._confirm('Nat Meet', classification=nat.id, zone=z.id)
+        self.assertIsNone(c.zone_id)
+
+    def test_import_zone_bad_value_safe(self):
+        from championships.models import Classification
+        reg = Classification.objects.get_or_create(name='Regional')[0]
+        c = self._confirm('Bad Meet', classification=reg.id, zone='abc')
+        self.assertIsNone(c.zone_id)
+
+    def test_import_zone_cross_country_rejected(self):
+        from championships.models import Classification
+        reg = Classification.objects.get_or_create(name='Regional')[0]
+        zq = Zone.objects.create(country=self.qa, name='Doha')
+        c = self._confirm('XC Meet', classification=reg.id, zone=zq.id)
+        self.assertIsNone(c.zone_id)
+
+    def test_import_zone_valid_regional_saved(self):
+        from championships.models import Classification
+        reg = Classification.objects.get_or_create(name='Regional')[0]
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        c = self._confirm('Good Meet', classification=reg.id, zone=z.id)
+        self.assertEqual(c.zone_id, z.id)
+
+
+class TeamZoneAssignTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.admin = User.objects.create_user(username='adm2', password='x', role='ADMIN')
+
+    def test_admin_can_assign_zone_to_club_via_api(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        t = Team.objects.create(name='Cairo Club', country=self.eg)
+        self.client.force_login(self.admin)
+        res = self.client.patch(f'/api/v1/teams/{t.id}/', {'zone': z.id},
+                                content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.zone_id, z.id)

@@ -7,6 +7,7 @@ import {
   getSaudiScrapeJobs, startSaudiScrape, downloadSaudiScrape, deleteSaudiScrapeJob,
 } from '../api/importer'
 import { getCountries } from '../api/core'
+import { getZones } from '../api/zones'
 import {
   getChampionships, getChampionship, getClassifications, getSubClassifications,
   getResultsBySwimmer, bulkDeleteResults, setMeetProgram, applyTC,
@@ -23,7 +24,7 @@ const MAX_FILES = 200
 
 const emptyForm = {
   name: '', date: '', end_date: '', pool: 'LCM', country: '',
-  location: '', classification: '', sub_classification: '',
+  location: '', classification: '', sub_classification: '', zone: '',
   gender_display: '', category_gender_map: null,
 }
 
@@ -151,6 +152,7 @@ export default function Import() {
   const [countries, setCountries] = useState([])
   const [classifications, setClassifications] = useState([])
   const [subClassifications, setSubClassifications] = useState([])
+  const [zones, setZones] = useState([])
   const [existingMeets, setExistingMeets] = useState([])
 
   const meet = meets[active] || null
@@ -174,6 +176,7 @@ export default function Import() {
           country: src.country,
           classification: src.classification,
           sub_classification: src.sub_classification,
+          zone: src.zone,
         },
       }))
   }
@@ -196,6 +199,21 @@ export default function Import() {
       setSubClassifications([])
     }
   }, [activeClassification])
+
+  // Regional meets cascade country -> zone. The zone list is scoped to the
+  // chosen country (Hick's Law: only that country's zones, never all of them).
+  const regionalClassId = classifications.find((c) => c.name?.trim().toLowerCase() === 'regional')?.id
+  const isRegional = regionalClassId != null && String(activeClassification) === String(regionalClassId)
+  const activeCountry = meet?.champForm?.country
+  useEffect(() => {
+    if (isRegional && activeCountry) {
+      getZones({ country: activeCountry, page_size: 300 })
+        .then((res) => setZones(res.data?.results || res.data || []))
+        .catch(() => setZones([]))
+    } else {
+      setZones([])
+    }
+  }, [isRegional, activeCountry])
 
   // The file's "Sub-Classification" column fills the picker by itself, once,
   // as soon as the list for the chosen classification has loaded.
@@ -1086,7 +1104,7 @@ export default function Import() {
                           <label htmlFor="imp-country">Country *</label>
                           <select
                             id="imp-country" className="select" value={meet.champForm.country}
-                            onChange={(e) => setChampForm({ country: e.target.value })} required
+                            onChange={(e) => setChampForm({ country: e.target.value, zone: '' })} required
                             style={{ borderColor: meet.champForm.country ? 'var(--asw-fast)' : 'var(--asw-slow)' }}
                           >
                             <option value="">Select country</option>
@@ -1163,6 +1181,19 @@ export default function Import() {
                             </select>
                           </div>
                         </div>
+                        {isRegional && (
+                          <div className="field" style={{ marginTop: 16 }}>
+                            <label htmlFor="imp-zone">Zone</label>
+                            <select
+                              id="imp-zone" className="select" value={meet.champForm.zone || ''}
+                              onChange={(e) => setChampForm({ zone: e.target.value })}
+                              disabled={!activeCountry}
+                            >
+                              <option value="">{activeCountry ? 'Select…' : 'Pick a country first'}</option>
+                              {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+                            </select>
+                          </div>
+                        )}
                         {includedMeets.length > 1 && (
                           <button
                             type="button"

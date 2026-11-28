@@ -31,6 +31,7 @@ const FEATURE_PATHS = {
   '/teams': 'teams',
   '/swimmers': 'swimmers',
   '/academies': 'academies',
+  '/zones': 'zones',
   '/lab': 'lab',
 }
 
@@ -77,6 +78,7 @@ const NAV = [
       ['Swimmers', '/swimmers'],
       ['Clubs', '/teams'],
       ['Academies', '/academies'],
+      ['Zones', '/zones'],
       ['Coaches', '/coaches'],
       ['Referees', '/referees'],
       ['Compare', '/compare'],

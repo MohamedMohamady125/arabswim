@@ -21,6 +21,7 @@ export const FEATURE_GROUPS = [
       ['swimmers', 'Swimmers'],
       ['teams', 'Clubs'],
       ['academies', 'Academies'],
+      ['zones', 'Zones'],
       ['compare', 'Compare'],
       ['coaches', 'Coaches'],
       ['hall_of_fame', 'Hall of Fame'],

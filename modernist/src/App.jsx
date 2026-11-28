@@ -28,6 +28,8 @@ import Compare from './pages/Compare'
 import Teams from './pages/Teams'
 import Academies from './pages/Academies'
 import AcademyProfile from './pages/AcademyProfile'
+import Zones from './pages/Zones'
+import ZoneProfile from './pages/ZoneProfile'
 import TeamDetail from './pages/TeamDetail'
 import TeamEventDepth from './pages/TeamEventDepth'
 import Coaches from './pages/Coaches'
@@ -126,6 +128,8 @@ export default function App() {
         <Route path="/teams/:id/depth/:eventId" element={<RequireFeature flag="teams"><TeamEventDepth /></RequireFeature>} />
         <Route path="/academies" element={<RequireFeature flag="academies"><Academies /></RequireFeature>} />
         <Route path="/academies/:id" element={<RequireFeature flag="academies"><AcademyProfile /></RequireFeature>} />
+        <Route path="/zones" element={<RequireFeature flag="zones"><Zones /></RequireFeature>} />
+        <Route path="/zones/:id" element={<RequireFeature flag="zones"><ZoneProfile /></RequireFeature>} />
         <Route path="/coaches" element={<RequireFeature flag="coaches"><Coaches /></RequireFeature>} />
         <Route path="/referees" element={<RequireFeature flag="referees"><Referees /></RequireFeature>} />
         <Route path="/hall-of-fame" element={<RequireFeature flag="hall_of_fame"><HallOfFame /></RequireFeature>} />

@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'news',
     'market',
     'academies',
+    'zones',
     'fame',
     'media_app',
     'qualifying_times',

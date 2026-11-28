@@ -57,7 +57,7 @@ class ZoneApiTests(TestCase):
         self.assertEqual(len(res.json()), 1)
 
 
-from championships.models import Championship
+from championships.models import Championship, Result
 
 
 class ChampionshipZoneTests(TestCase):
@@ -79,3 +79,51 @@ class ChampionshipZoneTests(TestCase):
         rows = body.get('results', body) if isinstance(body, dict) else body
         row = [r for r in rows if r['name'] == 'M2'][0]
         self.assertEqual(row['zone_name'], 'Giza')
+
+
+from core.models import Event
+from medals.models import Medal
+from swimmers.models import Swimmer
+from teams.models import Team
+
+
+class ZoneProfileTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EG')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False)
+
+    def test_profile_rolls_up_member_clubs_and_is_empty_safe(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        empty = self.client.get(f'/api/v1/zones/{z.id}/profile/')
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.json()['roster'], [])
+        self.assertEqual(empty.json()['medal_counts']['total'], 0)
+
+        champ = Championship.objects.create(name='Cairo Open', date='2025-03-01',
+                                            pool='LCM', country=self.eg, zone=z)
+        total = 0
+        for i, cname in enumerate(['Club A', 'Club B']):
+            Team.objects.create(name=cname, country=self.eg, zone=z)
+            sw = Swimmer.objects.create(name=f'S {cname}', sex='M',
+                                        nationality=self.eg, club=cname)
+            r = Result.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                                      round_type='Finals', category='', team=cname,
+                                      time_centiseconds=5500 + i)
+            if i == 0:
+                Medal.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                                     medal_type='GOLD', result=r)
+                total += 1
+        res = self.client.get(f'/api/v1/zones/{z.id}/profile/').json()
+        self.assertEqual(len(res['clubs']), 2)
+        self.assertEqual(len(res['roster']), 2)
+        self.assertEqual(res['medal_counts']['total'], total)
+
+    def test_meets_are_zone_classified_only(self):
+        z = Zone.objects.create(country=self.eg, name='Giza')
+        Championship.objects.create(name='In', date='2025-04-01', pool='LCM', country=self.eg, zone=z)
+        Championship.objects.create(name='Out', date='2025-04-02', pool='LCM', country=self.eg)
+        res = self.client.get(f'/api/v1/zones/{z.id}/profile/').json()
+        names = [m['name'] for m in res['meets']]
+        self.assertIn('In', names)
+        self.assertNotIn('Out', names)

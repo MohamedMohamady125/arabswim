@@ -510,7 +510,7 @@ const LINE_HEX = ['var(--color-accent-800)', 'var(--color-accent-2)', 'var(--col
 
 const PERF_BAR_COLORS = ['var(--color-accent-900)', 'var(--color-accent-800)', 'var(--color-accent-700)', 'var(--color-accent-600)', 'var(--color-accent-500)', 'var(--color-accent-400)', 'var(--color-accent-300)', 'var(--color-accent-2-300)', 'var(--color-accent-200)', 'var(--color-neutral-400)']
 
-function StatisticsTab({ team, times, medals, records, stats, ranking, medalBoxes, photoById, sexById }) {
+export function StatisticsTab({ team, times, medals, records, stats, ranking, medalBoxes, photoById, sexById }) {
   const [statSeed] = useState(() => Math.floor(Math.random() * 2 ** 31))
   // Best swim per swimmer (from the times payload, which carries swimmer_sex)
   const bestBySwimmer = useMemo(() => {

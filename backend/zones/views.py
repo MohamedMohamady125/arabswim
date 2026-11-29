@@ -564,7 +564,11 @@ class ZoneViewSet(viewsets.ModelViewSet):
         out = []
         for ch in _upcoming_qs()[:8]:
             national = bool(ch.classification_id) and ch.classification.name in ('National', 'Other')
-            if national:  # a zone enters its own country's (non-national) meets
+            # Mirror the team outlook for a club (never a national team): keep
+            # National/Other meets in the zone's own country, matched by club name.
+            if not national:
+                continue
+            if ch.country_id != zone.country_id:
                 continue
             try:
                 data = _get_or_compute(ch).data or {}

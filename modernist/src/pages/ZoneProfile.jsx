@@ -116,7 +116,8 @@ export default function ZoneProfile() {
   const rankingRows = useMemo(() => ranking
     .map((r) => ({ ...r, team_id: r.zone_id, team_name: r.zone_name, is_current: r.zone_id === Number(id) }))
     .filter((r) => (r.total || 0) > 0 || r.zone_id === Number(id))
-    .sort((a, b) => (b.total || 0) - (a.total || 0) || (b.gold || 0) - (a.gold || 0) || (b.silver || 0) - (a.silver || 0)),
+    .sort((a, b) => (b.total || 0) - (a.total || 0) || (b.gold || 0) - (a.gold || 0) || (b.silver || 0) - (a.silver || 0) || String(a.team_name).localeCompare(String(b.team_name)))
+    .map((r, i) => ({ ...r, rank: i + 1 })),  // the Medal Battle card reads r.rank
   [ranking, id])
 
   // A team-shaped view of the zone for the shared StatisticsTab / CompareTab.

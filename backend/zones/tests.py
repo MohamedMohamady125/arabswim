@@ -598,6 +598,41 @@ class ZoneRankingEndpointTests(TestCase):
         self.assertNotIn(tn_zone.id, ids)
 
 
+from unittest.mock import patch
+from types import SimpleNamespace
+from teams.views import TeamViewSet
+from zones.views import ZoneViewSet
+from championships.models import Classification
+
+
+class ZoneMeetOutlookParityTests(TestCase):
+    """The zone meet-outlook must filter upcoming meets exactly like the team
+    version: keep National/Other-classified meets in the zone's own country,
+    match member-club names."""
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.natl = Classification.objects.get_or_create(name='National')[0]
+        self.club = Team.objects.create(name='Club A', country=self.eg)
+        self.zone = Zone.objects.create(country=self.eg, name='Z')
+        self.club.zone = self.zone; self.club.save()
+        self.champ = Championship.objects.create(name='Nationals', date='2099-06-01',
+                                                 end_date='2099-06-02', pool='LCM',
+                                                 country=self.eg, classification=self.natl)
+
+    def test_meet_outlook_matches_team(self):
+        field = {'club': 'Club A', 'country_name': 'Egypt', 'swimmer_id': 1, 'name': 'A One',
+                 'p_gold': 60, 'p_silver': 10, 'p_bronze': 5, 'p_medal': 75,
+                 'seed': '1:00.00', 'status': 'Q', 'place_range': '1-2'}
+        data = SimpleNamespace(data={'events': [{'event': '100 Free', 'gender': 'M',
+                                                 'age_group': 'Open', 'field': [field]}]})
+        with patch('predictions.views._upcoming_qs', return_value=[self.champ]), \
+             patch('predictions.views._get_or_compute', return_value=data):
+            team_out = TeamViewSet()._meet_outlook(self.club)
+            zone_out = ZoneViewSet()._meet_outlook(self.zone)
+        self.assertTrue(team_out)  # the team endpoint surfaces this meet
+        self.assertEqual(zone_out, team_out)
+
+
 def _rows(res):
     body = res.json()
     return body['results'] if isinstance(body, dict) and 'results' in body else body

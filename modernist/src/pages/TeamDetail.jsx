@@ -836,10 +836,15 @@ export function StatisticsTab({ team, times, medals, records, stats, ranking, me
 
 // ── Compare tab (club vs club, fed VS table) ─────────────────
 
-function CompareTab({ team, profile, stats, records, ranking = [] }) {
+export function CompareTab({
+  team, profile, stats, records, ranking = [], noun = 'club',
+  fetchPeers = (country) => getTeams({ country, page_size: 300 }),
+  fetchOther = (otherId) => Promise.allSettled([getTeamProfile(otherId), getTeamStats(otherId), getTeamRecords(otherId)]),
+  entityOf = (p) => p?.team,
+}) {
   const [clubs, setClubs] = useState([])
-  // Tesler's Law: open on the nearest rival in the medal ranking (the club
-  // just above, else just below) instead of an empty "choose a club" screen
+  // Tesler's Law: open on the nearest rival in the medal ranking (the peer
+  // just above, else just below) instead of an empty "choose one" screen
   const [otherId, setOtherId] = useState(() => {
     const i = ranking.findIndex((r) => r.team_id === team.id)
     const rival = i > 0 ? ranking[i - 1] : ranking[i + 1]
@@ -852,7 +857,7 @@ function CompareTab({ team, profile, stats, records, ranking = [] }) {
 
   useEffect(() => {
     let alive = true
-    getTeams({ country: team.country, page_size: 300 })
+    fetchPeers(team.country)
       .then((r) => {
         const rows = list(r.data)
         if (alive) setClubs(rows.filter((t) => t.id !== team.id).sort((a, b) => a.name.localeCompare(b.name)))
@@ -864,7 +869,7 @@ function CompareTab({ team, profile, stats, records, ranking = [] }) {
   useEffect(() => {
     if (!otherId) { setOther(null); return }
     let alive = true; setLoadingOther(true)
-    Promise.allSettled([getTeamProfile(otherId), getTeamStats(otherId), getTeamRecords(otherId)])
+    fetchOther(otherId)
       .then(([p, s, r]) => {
         if (!alive) return
         setOther({
@@ -902,22 +907,22 @@ function CompareTab({ team, profile, stats, records, ranking = [] }) {
 
   return (
     <div className="pad-lg">
-      <TabHeading title="Club Comparison" />
+      <TabHeading title={`${noun === 'zone' ? 'Zone' : 'Club'} Comparison`} />
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, margin: '18px 0 26px', flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: 'var(--color-accent-800)' }}>{team.name}</span>
         <span style={{ fontWeight: 800, color: 'var(--color-accent-800)', fontSize: 16 }}>VS</span>
-        <select aria-label="Club to compare against" value={otherId} onChange={(e) => setOtherId(e.target.value)} style={{ padding: '8px 16px', border: '2px solid var(--color-accent-800)', borderRadius: 0, fontSize: 14, fontWeight: 700, color: 'var(--color-accent-800)', background: '#fff', fontFamily: 'inherit' }}>
-          <option value="">Choose a club…</option>
+        <select aria-label={`${noun} to compare against`} value={otherId} onChange={(e) => setOtherId(e.target.value)} style={{ padding: '8px 16px', border: '2px solid var(--color-accent-800)', borderRadius: 0, fontSize: 14, fontWeight: 700, color: 'var(--color-accent-800)', background: '#fff', fontFamily: 'inherit' }}>
+          <option value="">Choose a {noun}…</option>
           {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
-      {loadingOther && <Loading label="Loading club" />}
-      {!loadingOther && !other && <Empty label="Pick a club to compare against" hint={clubs.length ? 'Choose one from the list above. Clubs from the same country are listed.' : 'No other club from this country is in the database yet.'} />}
+      {loadingOther && <Loading label={`Loading ${noun}`} />}
+      {!loadingOther && !other && <Empty label={`Pick a ${noun} to compare against`} hint={clubs.length ? `Choose one from the list above. ${noun === 'zone' ? 'Zones' : 'Clubs'} from the same country are listed.` : `No other ${noun} from this country is in the database yet.`} />}
       {!loadingOther && other && (
         <div style={{ maxWidth: 760, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', background: 'var(--color-accent-800)', color: '#fff', borderRadius: 0, fontWeight: 800, fontSize: 14, gap: 12 }}>
             {clubBadge(team)}
-            {clubBadge(other.profile?.team)}
+            {clubBadge(entityOf(other.profile))}
           </div>
           {rows.map(([label, a, b], i) => {
             const winA = a > b; const winB = b > a

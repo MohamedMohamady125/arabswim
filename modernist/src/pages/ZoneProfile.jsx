@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Phone, Mail, Globe, AtSign, MapPin, Pencil } from 'lucide-react'
-import { getZoneProfile, getZoneMedals } from '../api/zones'
+import {
+  getZoneProfile, getZoneMedals, getZoneRecords, getZoneStats,
+  getZoneRanking, getZoneTimes, getZones,
+} from '../api/zones'
 import { getCountries } from '../api/core'
+import { getArticles } from '../api/news'
+import { getAlbums } from '../api/media'
+import { getTrainingSessions } from '../api/teams'
 import Flag from '../components/Flag'
 import Pic from '../components/Pic'
 import { PageHead, Loading, Empty, Seg } from '../components/ui'
+import MedalStandings from '../components/MedalStandings'
+import { DepthTab, RecordsTab } from '../components/team/TeamWidgets'
+import { PredictionTab, ProgressionTab } from '../components/team/TeamOutlook'
+import { StatisticsTab, CompareTab } from './TeamDetail'
+import TrainingCalendar from '../components/TrainingCalendar'
 import { useAuth } from '../context/AuthContext'
-import { nameInitials } from '../utils'
+import { nameInitials, mediaUrl } from '../utils'
 import { ZoneModal } from './Zones'
 
 const acr = (name) => {
@@ -17,6 +28,10 @@ const acr = (name) => {
 }
 
 const MEDAL = { GOLD: 'var(--asw-gold)', SILVER: 'var(--asw-silver)', BRONZE: 'var(--asw-bronze)' }
+const REC_TYPE_LABELS = { NATIONAL: 'National', ARAB: 'Arab', GCC: 'GCC', AFRICAN: 'African', ASIAN: 'Asian', MEDITERRANEAN: 'Mediterranean', ISLAMIC: 'Islamic', WORLD: 'World', OLYMPIC: 'Olympic' }
+const REC_TYPE_ORDER = ['NATIONAL', 'ARAB', 'GCC', 'AFRICAN', 'ASIAN', 'MEDITERRANEAN', 'ISLAMIC', 'WORLD', 'OLYMPIC']
+const REC_TYPE_COLORS = { NATIONAL: 'var(--color-accent-800)', ARAB: 'var(--asw-gold)', GCC: 'var(--color-accent-700)', AFRICAN: 'var(--color-accent-600)', ASIAN: 'var(--color-accent-500)', MEDITERRANEAN: 'var(--color-accent-400)', ISLAMIC: 'var(--color-accent-300)', WORLD: 'var(--color-accent-900)', OLYMPIC: 'var(--color-accent-900)' }
+const list = (d) => (Array.isArray(d) ? d : d?.results || [])
 
 function Contact({ href, icon: Icon, label }) {
   if (!href) return null
@@ -42,6 +57,13 @@ export default function ZoneProfile() {
   const { isAdmin } = useAuth()
   const [data, setData] = useState(null)
   const [medals, setMedals] = useState([])
+  const [records, setRecords] = useState([])
+  const [stats, setStats] = useState(null)
+  const [ranking, setRanking] = useState([])
+  const [times, setTimes] = useState([])
+  const [articles, setArticles] = useState([])
+  const [albums, setAlbums] = useState([])
+  const [hasTraining, setHasTraining] = useState(false)
   const [tab, setTab] = useState('overview')
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -52,35 +74,76 @@ export default function ZoneProfile() {
   useEffect(() => {
     let alive = true
     setLoading(true)
-    Promise.allSettled([getZoneProfile(id), getZoneMedals(id)])
-      .then(([p, m]) => {
-        if (!alive) return
-        if (p.status === 'fulfilled') { setData(p.value.data); setFailed(false) } else { setFailed(true) }
-        setMedals(m.status === 'fulfilled' ? (Array.isArray(m.value.data) ? m.value.data : []) : [])
-      })
-      .finally(() => alive && setLoading(false))
-    if (isAdmin) getCountries().then((r) => alive && setCountries(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {})
+    Promise.allSettled([
+      getZoneProfile(id), getZoneMedals(id), getZoneRecords(id), getZoneStats(id),
+      getZoneRanking(id), getZoneTimes(id), getArticles({ zone: id, status: 'PUBLISHED', ordering: '-published_at' }),
+      getAlbums({ zone: id }), getTrainingSessions({ zone: id }),
+    ]).then(([p, m, rec, st, rk, tm, art, alb, tr]) => {
+      if (!alive) return
+      if (p.status === 'fulfilled') { setData(p.value.data); setFailed(false) } else { setFailed(true) }
+      setMedals(m.status === 'fulfilled' ? list(m.value.data) : [])
+      setRecords(rec.status === 'fulfilled' ? list(rec.value.data) : [])
+      setStats(st.status === 'fulfilled' ? st.value.data : null)
+      setRanking(rk.status === 'fulfilled' ? list(rk.value.data) : [])
+      setTimes(tm.status === 'fulfilled' ? list(tm.value.data) : [])
+      setArticles(art.status === 'fulfilled' ? list(art.value.data) : [])
+      setAlbums(alb.status === 'fulfilled' ? list(alb.value.data) : [])
+      setHasTraining(tr.status === 'fulfilled' ? list(tr.value.data).length > 0 : false)
+    }).finally(() => alive && setLoading(false))
+    if (isAdmin) getCountries().then((r) => alive && setCountries(list(r.data))).catch(() => {})
     return () => { alive = false }
   }, [id, reloadKey, isAdmin])
 
   const zone = data?.zone
   const clubs = data?.clubs || []
-  const roster = data?.roster || []
+  const roster = useMemo(() => (data?.roster || []).filter((s) => !s.is_relay_team), [data])
   const meets = data?.meets || []
   const board = data?.board || []
   const trophies = zone?.trophies || []
   const counts = data?.medal_counts || { gold: 0, silver: 0, bronze: 0, total: 0 }
 
-  // Hide tabs with no data (Prägnanz: nothing empty on screen)
+  const photoById = useMemo(() => {
+    const m = {}; roster.forEach((s) => { if (s.photo) m[s.id] = s.photo }); return m
+  }, [roster])
+  const sexById = useMemo(() => {
+    const m = {}; roster.forEach((s) => { if (s.sex) m[s.id] = s.sex }); return m
+  }, [roster])
+  const medalBoxes = useMemo(() => (data?.classification_breakdown || [])
+    .map((c) => ({ name: c.name, gold: c.GOLD || 0, silver: c.SILVER || 0, bronze: c.BRONZE || 0, total: (c.GOLD || 0) + (c.SILVER || 0) + (c.BRONZE || 0) }))
+    .sort((a, b) => b.total - a.total), [data])
+  // Zone ranking rows carry zone_id/zone_name; adapt to the team_id/team_name
+  // shape the shared Ranking / Statistics / Compare widgets expect.
+  const rankingRows = useMemo(() => ranking
+    .map((r) => ({ ...r, team_id: r.zone_id, team_name: r.zone_name, is_current: r.zone_id === Number(id) }))
+    .filter((r) => (r.total || 0) > 0 || r.zone_id === Number(id))
+    .sort((a, b) => (b.total || 0) - (a.total || 0) || (b.gold || 0) - (a.gold || 0) || (b.silver || 0) - (a.silver || 0)),
+  [ranking, id])
+
+  // A team-shaped view of the zone for the shared StatisticsTab / CompareTab.
+  const zoneAsTeam = useMemo(() => (zone ? {
+    id: zone.id, name: zone.name, logo: zone.logo, country: zone.country,
+    country_detail: zone.country_detail, is_national_team: false,
+  } : null), [zone])
+
   const tabs = useMemo(() => {
     const t = [['overview', 'Overview']]
     if (clubs.length) t.push(['clubs', 'Clubs'])
     if (roster.length) t.push(['swimmers', 'Swimmers'])
     if (meets.length) t.push(['meets', 'Meets'])
+    if (records.length) t.push(['records', 'Records'])
     if (medals.length) t.push(['medals', 'Medals'])
+    if (rankingRows.length) t.push(['ranking', 'Rankings'])
+    if (times.length) t.push(['statistics', 'Statistics'])
+    if (times.length) t.push(['progression', 'Progression'])
+    if (times.length) t.push(['depth', 'Squad Depth'])
+    if (rankingRows.length > 1) t.push(['compare', 'Compare'])
+    if (times.length) t.push(['prediction', 'Prediction'])
+    if (articles.length) t.push(['news', 'News'])
+    if (albums.length) t.push(['multimedia', 'Multimedia'])
+    if (hasTraining) t.push(['training', 'Training'])
     if (board.length) t.push(['board', 'Board'])
     return t
-  }, [clubs.length, roster.length, meets.length, medals.length, board.length])
+  }, [clubs.length, roster.length, meets.length, records.length, medals.length, rankingRows.length, times.length, articles.length, albums.length, hasTraining, board.length])
 
   useEffect(() => { if (!tabs.some(([k]) => k === tab)) setTab('overview') }, [tabs, tab])
 
@@ -192,6 +255,8 @@ export default function ZoneProfile() {
           </div>
         )}
 
+        {tab === 'records' && <div className="m-zoom team-dense"><RecordsTab records={records} photoById={photoById} sexById={sexById} typeOrder={REC_TYPE_ORDER} typeLabels={REC_TYPE_LABELS} typeColors={REC_TYPE_COLORS} kind="zone" /></div>}
+
         {tab === 'medals' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -219,6 +284,74 @@ export default function ZoneProfile() {
             </div>
           </div>
         )}
+
+        {tab === 'ranking' && (
+          <div className="m-zoom team-dense">
+            <MedalStandings
+              rows={rankingRows}
+              entityHeader="Zone"
+              rowKey={(r) => r.team_id}
+              renderPodiumChip={(r) => (
+                <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.team_name}</span>
+              )}
+              renderEntity={(r) => {
+                const mine = r.team_id === Number(id)
+                const label = <span style={{ fontWeight: mine ? 800 : 600 }}>{r.team_name}{mine ? ' · this zone' : ''}</span>
+                return mine ? label : <Link to={`/zones/${r.team_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{label}</Link>
+              }}
+            />
+          </div>
+        )}
+
+        {tab === 'statistics' && zoneAsTeam && (
+          <div className="m-zoom team-dense">
+            <StatisticsTab team={zoneAsTeam} times={times} medals={medals} records={records}
+              stats={stats} ranking={rankingRows} medalBoxes={medalBoxes}
+              photoById={photoById} sexById={sexById} />
+          </div>
+        )}
+
+        {tab === 'progression' && <ProgressionTab id={id} teamName={zone.name} basePath="/zones" />}
+        {tab === 'depth' && <div className="m-zoom team-dense"><DepthTab id={id} kind="zone" basePath="/zones" /></div>}
+        {tab === 'prediction' && <PredictionTab id={id} teamName={zone.name} basePath="/zones" />}
+
+        {tab === 'compare' && zoneAsTeam && (
+          <div className="m-zoom team-dense">
+            <CompareTab team={zoneAsTeam} profile={data} stats={stats} records={records} ranking={rankingRows}
+              noun="zone"
+              fetchPeers={(country) => getZones({ country, page_size: 300 })}
+              fetchOther={(oid) => Promise.allSettled([getZoneProfile(oid), getZoneStats(oid), getZoneRecords(oid)])}
+              entityOf={(p) => p?.zone} />
+          </div>
+        )}
+
+        {tab === 'news' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
+            {articles.map((a) => (
+              <Link key={a.id} to={`/news/${a.id}`} style={{ border: '1px solid var(--color-neutral-300)', background: '#fff', color: 'inherit', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ height: 150, background: 'var(--color-accent-100)', overflow: 'hidden' }}>
+                  {a.cover_image && <img src={mediaUrl(a.cover_image)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                </div>
+                <div style={{ padding: 12, fontWeight: 700, fontSize: 14, color: 'var(--color-accent-800)' }}>{a.title}</div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {tab === 'multimedia' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16 }}>
+            {albums.map((al) => (
+              <Link key={al.id} to={`/media/albums/${al.id}`} style={{ border: '1px solid var(--color-neutral-300)', background: '#fff', color: 'inherit', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ height: 150, background: 'var(--color-accent-100)', overflow: 'hidden' }}>
+                  {al.cover && <img src={mediaUrl(al.cover)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                </div>
+                <div style={{ padding: 12, fontWeight: 700, fontSize: 14, color: 'var(--color-accent-800)' }}>{al.title}</div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {tab === 'training' && <TrainingCalendar zoneId={Number(id)} canEdit={false} />}
 
         {tab === 'board' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>

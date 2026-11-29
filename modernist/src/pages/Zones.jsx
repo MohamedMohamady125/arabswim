@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getZones, getZone, createZone, updateZone, deleteZone } from '../api/zones'
 import { getCountries } from '../api/core'
+import { getTeams } from '../api/teams'
 import Flag from '../components/Flag'
 import { PageHead, Loading, Empty, Modal, FilterBar } from '../components/ui'
 import { CropUpload } from '../components/ImageCropper'
@@ -50,7 +51,10 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
   const [logo, setLogo] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [clubs, setClubs] = useState([])
+  const [clubIds, setClubIds] = useState([])
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const toggleClub = (id) => setClubIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
 
   // Editing: pull the full record so description/contacts aren't wiped on save
   useEffect(() => {
@@ -65,10 +69,25 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
           website: z.website || '', instagram_url: z.instagram_url || '', address: z.address || '',
           founded_year: z.founded_year || '',
         }))
+        setClubIds(z.member_club_ids || [])
       }).catch(() => {})
     }
     return () => { alive = false }
   }, [zone?.id])
+
+  // Clubs are country-scoped: load the roster for the chosen country (clubs,
+  // not national teams), so the admin ticks the ones that belong to the zone.
+  useEffect(() => {
+    let alive = true
+    if (!form.country) { setClubs([]); return () => { alive = false } }
+    getTeams({ country: form.country, ordering: 'name', page_size: 500 })
+      .then((res) => {
+        if (!alive) return
+        setClubs(list(res.data).filter((t) => !t.is_national_team))
+      })
+      .catch(() => { if (alive) setClubs([]) })
+    return () => { alive = false }
+  }, [form.country])
 
   const save = async () => {
     if (!form.name.trim() || !form.country) { setErr('Name and country are required'); return }
@@ -77,6 +96,8 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
       const fd = new FormData()
       for (const [k, v] of Object.entries(form)) fd.append(k, typeof v === 'string' ? v.trim() : v)
       if (logo) fd.append('logo', logo)
+      // Always send the membership (empty clears it) so the picker fully drives it
+      if (form.country) fd.append('clubs_csv', clubIds.join(','))
       if (zone?.id) await updateZone(zone.id, fd)
       else await createZone(fd)
       onSaved(zone?.id ? 'Zone saved' : 'Zone added')
@@ -94,7 +115,8 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
       <Fld label="Name"><input className="input" style={{ width: '100%' }} value={form.name} onChange={set('name')} /></Fld>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <Fld label="Country">
-          <select className="select" style={{ width: '100%' }} value={form.country} onChange={set('country')}>
+          <select className="select" style={{ width: '100%' }} value={form.country}
+            onChange={(e) => { setForm((f) => ({ ...f, country: e.target.value })); setClubIds([]) }}>
             <option value="">Select country</option>
             {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -106,6 +128,22 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
         <Fld label="Instagram"><input className="input" style={{ width: '100%' }} placeholder="@handle" value={form.instagram_url} onChange={set('instagram_url')} /></Fld>
       </div>
       <Fld label="Address"><input className="input" style={{ width: '100%' }} value={form.address} onChange={set('address')} /></Fld>
+      {form.country && (
+        <Fld label={`Clubs in this zone${clubIds.length ? ` · ${clubIds.length} selected` : ''}`}>
+          {clubs.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--color-neutral-700)' }}>No clubs found for this country.</div>
+          ) : (
+            <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--color-neutral-300)', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 6 }}>
+              {clubs.map((c) => (
+                <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={clubIds.includes(c.id)} onChange={() => toggleClub(c.id)} />
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </Fld>
+      )}
       <Fld label="Description"><textarea className="input" rows={3} style={{ width: '100%', resize: 'vertical' }} value={form.description} onChange={set('description')} /></Fld>
       <Fld label="Logo"><CropUpload kind="logo" current={zone?.logo} onChange={setLogo} />{logo && <div style={{ fontSize: 12, color: 'var(--asw-fast)', marginTop: 4 }}>Logo ready ✓</div>}</Fld>
       {err && <div role="alert" style={{ color: 'var(--asw-slow)', fontSize: 12, marginTop: 6 }}>{err}</div>}

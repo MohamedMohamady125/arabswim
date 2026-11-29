@@ -306,3 +306,24 @@ class ZoneClubAssignmentTests(TestCase):
         self.c1.zone = z; self.c1.save()
         res = self.client.get(f'/api/v1/zones/{z.id}/')
         self.assertIn(self.c1.id, res.json()['member_club_ids'])
+
+    def test_clubs_csv_sets_and_clears(self):
+        # The edit modal uploads a logo (multipart), where an empty list can't
+        # be expressed; clubs_csv carries the selection as a string so an
+        # empty value clears every club.
+        from zones.models import Zone
+        z = Zone.objects.create(country=self.eg, name='Minya')
+        self.client.force_login(self.admin)
+        res = self.client.patch(f'/api/v1/zones/{z.id}/',
+                                {'clubs_csv': f'{self.c1.id},{self.c2.id}'}, content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        self.c1.refresh_from_db(); self.c2.refresh_from_db()
+        self.assertEqual(self.c1.zone_id, z.id)
+        self.assertEqual(self.c2.zone_id, z.id)
+        # empty string clears all
+        res = self.client.patch(f'/api/v1/zones/{z.id}/',
+                                {'clubs_csv': ''}, content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        self.c1.refresh_from_db(); self.c2.refresh_from_db()
+        self.assertIsNone(self.c1.zone_id)
+        self.assertIsNone(self.c2.zone_id)

@@ -90,14 +90,14 @@ export default function InviteLinks() {
     }
   }
 
-  const submit = async (e) => {
-    e.preventDefault()
+  const submit = (e) => { e.preventDefault(); doCreate(true) }
+  const doCreate = async (showTabs) => {
     if (!chosen) return
     setBusy(true); setError(''); setMade(null); setCopied('')
     try {
       // academy / club options carry their real account kind ("CLUB:12")
       const [realKind, realId] = String(chosen).includes(':') ? String(chosen).split(':') : [kind, chosen]
-      const res = await createInvite(realKind, realId)
+      const res = await createInvite(realKind, realId, showTabs)
       setMade(res.data)
       reload()
       setTimeout(() => madeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50)
@@ -207,9 +207,16 @@ export default function InviteLinks() {
         )}
 
         {error && <div role="alert" className="invites-error">{error}</div>}
-        <div>
-          <button type="submit" className="btn btn-primary" disabled={busy || !chosen} style={{ height: 44 }}>
-            {busy ? 'Creating link…' : '2 · Create link'}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {/* Two link types (Hick's Law: each does one clear thing) */}
+          <button type="button" className="btn btn-primary" disabled={busy || !chosen} style={{ height: 44 }}
+            onClick={() => doCreate(true)}>
+            {busy ? 'Creating…' : '2 · Create link — with tabs'}
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={busy || !chosen} style={{ height: 44 }}
+            onClick={() => doCreate(false)}
+            title="The account only ever sees a blank form of this entity — no tabs, no other pages.">
+            {busy ? 'Creating…' : 'Create link — form only (no tabs)'}
           </button>
         </div>
       </form>

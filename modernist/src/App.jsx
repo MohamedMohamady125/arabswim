@@ -30,6 +30,7 @@ import Academies from './pages/Academies'
 import AcademyProfile from './pages/AcademyProfile'
 import Zones from './pages/Zones'
 import ZoneProfile from './pages/ZoneProfile'
+import FormOnly from './pages/FormOnly'
 import TeamDetail from './pages/TeamDetail'
 import TeamEventDepth from './pages/TeamEventDepth'
 import Coaches from './pages/Coaches'
@@ -96,6 +97,8 @@ function NotFound() {
 }
 
 export default function App() {
+  const { user, authLoading } = useAuth()
+  if (!authLoading && user?.form_only) return <FormOnly />
   return (
     <>
     <PageTracker />

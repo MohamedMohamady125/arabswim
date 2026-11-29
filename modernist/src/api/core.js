@@ -16,7 +16,7 @@ export const register = (data) => api.post('/auth/register/', data)
 export const createOrgAccount = (data) => api.post('/auth/org-accounts/', data)
 // Invite links: admin makes one for an entity, the entity opens it to create its account
 export const getInvites = (params) => api.get('/auth/invites/', { params })
-export const createInvite = (kind, target) => api.post('/auth/invites/', { kind, target })
+export const createInvite = (kind, target, showTabs = true) => api.post('/auth/invites/', { kind, target, show_tabs: showTabs })
 export const revokeInvite = (id) => api.post(`/auth/invites/${id}/revoke/`)
 export const deleteInvite = (id) => api.delete(`/auth/invites/${id}/`)
 export const openInvite = (token) => api.get(`/auth/invites/open/${encodeURIComponent(token)}/`)

@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import api from '../../api/client'
 import Flag from '../Flag'
 import { Loading, Empty, Seg, MedalIcon } from '../ui'
-import { nameTie, formatDate, formatPoints, formatTime, mediaUrl, imgUrl, poolLabel, recordEventLabel } from '../../utils'
+import { nameTie, formatDate, formatPoints, formatTime, poolLabel, recordEventLabel } from '../../utils'
 import Pic from '../Pic'
 
 const INK = 'var(--color-accent-800)'
@@ -31,64 +31,19 @@ const Chevron = ({ open, size = 16 }) => (
 )
 
 /* ── Logo badge ───────────────────────────────────────────────
-   Club logos arrive in every shape: transparent marks, wordmarks on a
-   solid square, photos. The badge reads the artwork's own corner colour:
-   a solid-background logo fills the whole circle with that colour (no
-   boxed square floating in a white disc); a transparent mark sits on
-   white with breathing room. */
+   Club logos arrive in every shape: round crests, wordmarks on a solid
+   square, wide marks with blank margins. The image service sizes the
+   artwork to fill a circle exactly (Pic `round`), on its own backdrop
+   colour, so the badge only has to draw it edge to edge. */
 export function ClubLogo({ src, name, size = 148, ring = 'var(--color-accent-900)' }) {
-  const [fit, setFit] = useState({ bg: '#fff', scale: 0.8 })
-  const url = src ? mediaUrl(src) : null
-
-  useEffect(() => {
-    if (!url) return undefined
-    let alive = true
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas')
-        const w = (c.width = img.naturalWidth), h = (c.height = img.naturalHeight)
-        const ctx = c.getContext('2d')
-        ctx.drawImage(img, 0, 0)
-        const pts = [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data)
-        const opaque = pts.every((p) => p[3] > 250)
-        const same = pts.every((p) => Math.abs(p[0] - pts[0][0]) + Math.abs(p[1] - pts[0][1]) + Math.abs(p[2] - pts[0][2]) < 36)
-        if (!alive) return
-        if (opaque && same) {
-          const [r, g, b] = pts[0]
-          // solid backdrop → flood the circle with it; a square canvas is
-          // inscribed so its corners (same colour) are the only thing clipped
-          // a white backdrop is trimmed away by the server, so the mark itself
-          // needs room inside the circle; a coloured backdrop floods the circle
-          const white = r > 235 && g > 235 && b > 235
-          setFit({ bg: `rgb(${r}, ${g}, ${b})`, scale: white ? 0.8 : w / h > 1.25 || h / w > 1.25 ? 0.86 : 1 })
-        } else {
-          setFit({ bg: '#fff', scale: 0.78 })
-        }
-      } catch {
-        /* canvas tainted (no CORS) → keep the neutral default */
-      }
-    }
-    img.src = url
-    return () => { alive = false }
-  }, [url])
-
+  const initials = <span className="ap-initials-fill" style={{ fontSize: size * 0.23 }}>{acronym(name)}</span>
   return (
     <div className="fed-hero-flag" style={{
-      width: size, height: size, borderRadius: '50%', background: url ? fit.bg : '#fff', flexShrink: 0,
-      border: `4px solid ${ring}`, 
+      width: size, height: size, borderRadius: '50%', background: 'var(--color-surface)', flexShrink: 0,
+      border: `4px solid ${ring}`,
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
     }}>
-      {url ? (
-        // shown through the image service with empty margins trimmed, so a logo
-        // saved with a wide blank border is not a speck in the middle of the badge
-        <img src={imgUrl(src, 512, { trim: true })} alt={name}
-          onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url }}
-          style={{ width: `${fit.scale * 100}%`, height: `${fit.scale * 100}%`, objectFit: 'contain', display: 'block' }} />
-      ) : (
-        <span className="ap-initials-fill" style={{ fontSize: size * 0.23 }}>{acronym(name)}</span>
-      )}
+      {src ? <Pic kind="logo" round w={160} eager src={src} alt={name} fallback={initials} /> : initials}
     </div>
   )
 }
@@ -198,7 +153,7 @@ const strokeKey = (s) => {
 const depthLevel = (n) => (n >= 8 ? ['Deep', 'var(--asw-fast)'] : n >= 4 ? ['Solid', 'var(--color-accent-500)'] : n >= 2 ? ['Thin', 'var(--asw-gold)'] : ['Single', 'var(--asw-slow)'])
 const gapStr = (cs) => (cs <= 0 ? '' : `+${cs >= 6000 ? formatTime(cs) : (cs / 100).toFixed(2)}`)
 
-export function DepthTab({ id, kind = 'club' }) {
+export function DepthTab({ id, kind = 'club', basePath = '/teams' }) {
   const [pool, setPool] = useState(null) // decided once both pools are known
   // Mental Model: swimming ranks men and women separately, so the tab opens
   // on Men (Women when the squad has no men's times); "Everyone" comes last
@@ -211,7 +166,7 @@ export function DepthTab({ id, kind = 'club' }) {
     let alive = true
     let fails = 0
     setData(null)
-    const q = (p) => api.get(`/teams/${id}/depth/`, { params: { pool: p, ...(gender ? { gender } : {}) } })
+    const q = (p) => api.get(`${basePath}/${id}/depth/`, { params: { pool: p, ...(gender ? { gender } : {}) } })
       .then((r) => (Array.isArray(r.data) ? r.data : [])).catch(() => { fails += 1; return [] })
     Promise.all([q('LCM'), q('SCM')]).then(([LCM, SCM]) => {
       if (!alive) return

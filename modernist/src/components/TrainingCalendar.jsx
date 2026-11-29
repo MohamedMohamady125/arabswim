@@ -159,7 +159,7 @@ function DayWidget({ dateISO, sessions, canEdit, onClose, onEdit, onAdd }) {
   )
 }
 
-export default function TrainingCalendar({ teamId, academyId, canEdit }) {
+export default function TrainingCalendar({ teamId, academyId, zoneId, canEdit }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -175,12 +175,13 @@ export default function TrainingCalendar({ teamId, academyId, canEdit }) {
     const params = { month: monthKey(month) }
     if (teamId) params.team = teamId
     if (academyId) params.academy = academyId
+    if (zoneId) params.zone = zoneId
     getTrainingSessions(params)
       .then((res) => alive && setSessions(list(res.data)))
       .catch(() => { if (alive) { setSessions([]); setFailed(true) } })
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
-  }, [teamId, academyId, month, refresh])
+  }, [teamId, academyId, zoneId, month, refresh])
 
   const byDate = {}
   for (const s of sessions) (byDate[s.date] = byDate[s.date] || []).push(s)

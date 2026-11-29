@@ -19,7 +19,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email', 'role', 'swimmer', 'swimmer_name',
                   'team', 'team_name', 'team_is_academy', 'country', 'country_name',
-                  'academy', 'academy_name']
+                  'academy', 'academy_name', 'form_only']
 
 
 class RegisterSerializer(serializers.ModelSerializer):

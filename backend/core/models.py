@@ -24,6 +24,9 @@ class User(AbstractUser):
     academy = models.ForeignKey(
         'academies.Academy', null=True, blank=True, on_delete=models.SET_NULL, related_name='accounts'
     )
+    # A "form only" account (created from a no-tabs invite) only ever sees a
+    # single blank form of its entity — never the profile tabs or any other page.
+    form_only = models.BooleanField(default=False)
 
 
 def claim_document_path(instance, filename):
@@ -189,6 +192,9 @@ class Invite(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(default=_invite_expiry)
     revoked = models.BooleanField(default=False)
+    # False = a 'form only' invite: the account it creates sees only a blank
+    # form of the entity (name shown, everything else to fill), no tabs.
+    show_tabs = models.BooleanField(default=True)
     used_at = models.DateTimeField(null=True, blank=True)
     used_by = models.ForeignKey('core.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='invite_used')
 

@@ -84,6 +84,7 @@ def invite_payload(request, inv, admin=False):
         'expires_at': inv.expires_at,
         'target': describe_target(request, inv.kind, inv.target),
     }
+    data['show_tabs'] = inv.show_tabs
     if admin:
         data.update(
             id=inv.id, token=inv.token, created_at=inv.created_at, used_at=inv.used_at,
@@ -118,7 +119,9 @@ def invites(request):
     field = Invite.TARGET_FIELD[kind]
     # one live link per entity: making a new one cancels the old unused ones
     Invite.objects.filter(kind=kind, used_at__isnull=True, revoked=False, **{field: target}).update(revoked=True)
-    inv = Invite.objects.create(kind=kind, created_by=request.user, **{field: target})
+    show_tabs = request.data.get('show_tabs', True)
+    show_tabs = not (show_tabs in (False, 'false', 'False', 0, '0'))
+    inv = Invite.objects.create(kind=kind, created_by=request.user, show_tabs=show_tabs, **{field: target})
     return Response(invite_payload(request, inv, admin=True), status=201)
 
 
@@ -196,7 +199,8 @@ def open_invite(request, token):
             return Response({'error': 'This page already has an account. Sign in instead.'}, status=400)
         field = Invite.TARGET_FIELD[inv.kind]
         user = User.objects.create_user(username=email, email=email, password=password,
-                                        role=inv.kind, **{field: inv.target})
+                                        role=inv.kind, form_only=not inv.show_tabs,
+                                        **{field: inv.target})
         inv.used_at = timezone.now()
         inv.used_by = user
         inv.save(update_fields=['used_at', 'used_by'])

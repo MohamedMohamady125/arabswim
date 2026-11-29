@@ -396,3 +396,80 @@ class ZoneAggregateTests(TestCase):
         self.assertEqual(aggregates.roster_ids(z), [])
         self.assertEqual(aggregates.full_report_results(z).count(), 0)
         self.assertEqual(aggregates.full_report_medals(z).count(), 0)
+
+
+from records.models import Record
+
+
+class ZoneReportEndpointTests(TestCase):
+    """Parity oracle: a one-club zone's endpoint == that club's team endpoint."""
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False, sort_order=1)
+        self.champ = Championship.objects.create(name='Open', date='2025-03-01', pool='LCM', country=self.eg)
+
+    def _club(self, name, zone=None):
+        return Team.objects.create(name=name, country=self.eg, zone=zone)
+
+    def _seed(self, club_name, sname, cs, medal=None, record=None):
+        sw = Swimmer.objects.create(name=sname, sex='M', nationality=self.eg, club=club_name)
+        r = Result.objects.create(swimmer=sw, championship=self.champ, event=self.ev,
+                                  round_type='Finals', category='', team=club_name,
+                                  time_centiseconds=cs, fina_points=600)
+        if medal:
+            Medal.objects.create(swimmer=sw, championship=self.champ, event=self.ev, medal_type=medal, result=r)
+        if record:
+            Record.objects.create(swimmer=sw, event=self.ev, record_type=record, pool='LCM',
+                                  time_centiseconds=cs, result_date='2025-03-01')
+        return sw, r
+
+    def test_records_single_club_zone_matches_team(self):
+        club = self._club('Club A')
+        z = Zone.objects.create(country=self.eg, name='Z'); club.zone = z; club.save()
+        self._seed('Club A', 'A One', 5500, medal='GOLD', record='NATIONAL')
+        zone_json = self.client.get(f'/api/v1/zones/{z.id}/records/').json()
+        team_json = self.client.get(f'/api/v1/teams/{club.id}/records/').json()
+        self.assertEqual(zone_json, team_json)
+        self.assertEqual(len(zone_json), 1)
+
+    def test_stats_single_club_zone_matches_team(self):
+        club = self._club('Club A')
+        z = Zone.objects.create(country=self.eg, name='Z'); club.zone = z; club.save()
+        self._seed('Club A', 'A One', 5500, medal='GOLD', record='NATIONAL')
+        zone_json = self.client.get(f'/api/v1/zones/{z.id}/stats/').json()
+        team_json = self.client.get(f'/api/v1/teams/{club.id}/stats/').json()
+        self.assertEqual(zone_json, team_json)
+
+    def test_times_single_club_zone_matches_team(self):
+        club = self._club('Club A')
+        z = Zone.objects.create(country=self.eg, name='Z'); club.zone = z; club.save()
+        self._seed('Club A', 'A One', 5500)
+        zone_json = self.client.get(f'/api/v1/zones/{z.id}/times/').json()
+        team_json = self.client.get(f'/api/v1/teams/{club.id}/times/').json()
+        self.assertEqual(zone_json, team_json)
+
+    def test_two_club_zone_records_is_union(self):
+        z = Zone.objects.create(country=self.eg, name='Z')
+        ca = self._club('Club A', zone=z); cb = self._club('Club B', zone=z)
+        self._seed('Club A', 'A One', 5500, record='NATIONAL')
+        self._seed('Club B', 'B One', 5600, record='ARAB')
+        zone_ids = {row['id'] for row in self.client.get(f'/api/v1/zones/{z.id}/records/').json()}
+        a_ids = {row['id'] for row in self.client.get(f'/api/v1/teams/{ca.id}/records/').json()}
+        b_ids = {row['id'] for row in self.client.get(f'/api/v1/teams/{cb.id}/records/').json()}
+        self.assertEqual(zone_ids, a_ids | b_ids)
+
+    def test_same_swimmer_two_clubs_counted_once(self):
+        z = Zone.objects.create(country=self.eg, name='Z')
+        self._club('Club A', zone=z); self._club('Club B', zone=z)
+        sw, _ = self._seed('Club A', 'Shared', 5500)
+        Result.objects.create(swimmer=sw, championship=self.champ, event=self.ev,
+                              round_type='Finals', category='', team='Club B', time_centiseconds=5600)
+        stats = self.client.get(f'/api/v1/zones/{z.id}/stats/').json()
+        self.assertEqual(stats['swimmers'], 1)
+
+    def test_zero_member_zone_records_empty_200(self):
+        z = Zone.objects.create(country=self.eg, name='Empty')
+        res = self.client.get(f'/api/v1/zones/{z.id}/records/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), [])

@@ -22,6 +22,16 @@ from .serializers import (
     ZoneBoardMemberSerializer, ZoneCreateUpdateSerializer,
     ZoneDetailSerializer, ZoneListSerializer,
 )
+from . import aggregates
+
+
+def _records_name_q(member_names, club_field='swimmer__club', result_field='swimmer__results__team'):
+    """OR of case-insensitive name matches across the member clubs — mirrors the
+    team records/stats name filter, widened to the member set."""
+    q = Q()
+    for n in member_names:
+        q |= Q(**{f'{club_field}__iexact': n}) | Q(**{f'{result_field}__iexact': n})
+    return q
 
 
 class ZoneViewSet(viewsets.ModelViewSet):
@@ -124,6 +134,125 @@ class ZoneViewSet(viewsets.ModelViewSet):
             'is_relay': m.event.is_relay,
         } for m in qs]
         return Response(rows)
+
+    # ── club-parity report endpoints (aggregated over member clubs) ──
+    @action(detail=True, methods=['get'])
+    def records(self, request, pk=None):
+        """Records held by swimmers of the zone's member clubs."""
+        from records.models import Record
+        zone = self.get_object()
+        names = aggregates.member_club_names(zone)
+        if not names:
+            return Response([])
+        records = (Record.objects.filter(_records_name_q(names))
+                   .select_related('swimmer', 'swimmer__nationality', 'event', 'country')
+                   .distinct().order_by('event__sort_order', 'event__distance'))
+        data = [{
+            'id': r.id,
+            'record_type': r.record_type,
+            'event_name': r.event.name,
+            'swimmer_id': r.swimmer_id,
+            'swimmer_name': r.swimmer.name,
+            'nationality_code': r.swimmer.nationality.code if r.swimmer.nationality else '',
+            'nationality_flag': r.swimmer.nationality.flag_url if r.swimmer.nationality else '',
+            'time': format_centiseconds(r.time_centiseconds),
+            'pool': r.pool,
+            'date': r.result_date,
+            'sex': r.swimmer.sex,
+            'age_category': r.age_category,
+            'meet_name': r.meet_name,
+            'location': r.location,
+            'is_relay': r.event.is_relay,
+            'photo': r.swimmer.photo.url if r.swimmer.photo else None,
+            'country_code': (r.country.code if r.country_id else
+                             (r.swimmer.nationality.code if r.swimmer.nationality else '')),
+            'country_name': (r.country.name if r.country_id else
+                             (r.swimmer.nationality.name if r.swimmer.nationality else '')),
+        } for r in records]
+        return Response(data)
+
+    @action(detail=True, methods=['get'])
+    def stats(self, request, pk=None):
+        """Aggregate stats across the zone's member clubs."""
+        from records.models import Record
+        zone = self.get_object()
+        names = aggregates.member_club_names(zone)
+        if names:
+            swimmers = (Swimmer.objects.filter(_records_name_q(names, club_field='club', result_field='results__team'))
+                        .exclude(is_relay_team=True).distinct())
+            records_count = Record.objects.filter(_records_name_q(names)).distinct().count()
+        else:
+            swimmers = Swimmer.objects.none()
+            records_count = 0
+        swimmer_ids = list(swimmers.values_list('id', flat=True))
+        results_qs = aggregates.full_report_results(zone)
+        medals_qs = aggregates.full_report_medals(zone)
+        total_medals = medals_qs.aggregate(
+            gold=Count('id', filter=Q(medal_type='GOLD')),
+            silver=Count('id', filter=Q(medal_type='SILVER')),
+            bronze=Count('id', filter=Q(medal_type='BRONZE')),
+            total=Count('id'),
+        )
+        champ_count = results_qs.values('championship').distinct().count()
+        best_fina = (results_qs.filter(fina_points__isnull=False)
+                     .order_by('-fina_points').select_related('swimmer', 'event').first())
+        top_medalist = (medals_qs.values('swimmer_id', 'swimmer__name')
+                        .annotate(count=Count('id')).order_by('-count').first())
+        return Response({
+            'swimmers': len(swimmer_ids),
+            'results': results_qs.count(),
+            'championships': champ_count,
+            'medals': total_medals,
+            'records': records_count,
+            'best_fina': {
+                'points': best_fina.fina_points,
+                'swimmer_name': best_fina.swimmer.name,
+                'swimmer_id': best_fina.swimmer_id,
+                'event_name': best_fina.event.name,
+            } if best_fina else None,
+            'top_medalist': {
+                'swimmer_id': top_medalist['swimmer_id'],
+                'swimmer_name': top_medalist['swimmer__name'],
+                'count': top_medalist['count'],
+            } if top_medalist else None,
+        })
+
+    @action(detail=True, methods=['get'])
+    def times(self, request, pk=None):
+        """Every swim of the zone's roster (same shape as the team Times tab)."""
+        zone = self.get_object()
+        results = (aggregates.full_report_results(zone)
+                   .select_related('swimmer', 'swimmer__nationality', 'championship', 'championship__country', 'event')
+                   .order_by('event__sort_order', 'event__distance', 'time_centiseconds'))
+        event_filter = request.query_params.get('event')
+        gender = request.query_params.get('gender')
+        year = request.query_params.get('year')
+        if event_filter:
+            results = results.filter(event_id=event_filter) if event_filter.isdigit() else results.none()
+        if gender:
+            results = results.filter(swimmer__sex=gender)
+        if year:
+            results = results.filter(championship__date__year=int(year)) if year.isdigit() else results.none()
+        data = [{
+            'id': r.id,
+            'event_name': r.event.name,
+            'event_id': r.event.id,
+            'is_relay': r.event.is_relay,
+            'swimmer_id': r.swimmer.id,
+            'swimmer_name': r.swimmer.name,
+            'swimmer_sex': r.swimmer.sex,
+            'time': r.formatted_time,
+            'time_centiseconds': r.time_centiseconds,
+            'fina_points': r.fina_points,
+            'championship_name': r.championship.name,
+            'championship_date': str(r.championship.date),
+            'championship_location': r.championship.location,
+            'championship_country': r.championship.country.name if r.championship.country else '',
+            'pool': r.championship.pool,
+            'team': r.team,
+            'age_at_competition': r.age_at_competition,
+        } for r in results]
+        return Response(data)
 
 
 class ZoneBoardMemberViewSet(viewsets.ModelViewSet):

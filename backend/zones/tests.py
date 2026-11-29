@@ -555,3 +555,44 @@ class ZonePredictionEndpointTests(TestCase):
         res = self.client.get(f'/api/v1/zones/{z.id}/prediction/?pool=LCM')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()['items'], [])
+
+
+class ZoneRankingEndpointTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.tn = Country.objects.create(name='Tunisia', code='TUN')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False, sort_order=1)
+
+    def _zone_with_medals(self, country, name, club_name, medals):
+        z = Zone.objects.create(country=country, name=name)
+        Team.objects.create(name=club_name, country=country, zone=z)
+        champ = Championship.objects.create(name=f'M {name}', date='2025-03-01', pool='LCM', country=country)
+        for i, mt in enumerate(medals):
+            sw = Swimmer.objects.create(name=f'{name} {i}', sex='M', nationality=country, club=club_name)
+            r = Result.objects.create(swimmer=sw, championship=champ, event=self.ev, round_type='Finals',
+                                      category='', team=club_name, time_centiseconds=5500 + i)
+            Medal.objects.create(swimmer=sw, championship=champ, event=self.ev, medal_type=mt, result=r)
+        return z
+
+    def test_ranking_lists_country_zones_by_total(self):
+        big = self._zone_with_medals(self.eg, 'Cairo', 'Club A', ['GOLD', 'GOLD', 'SILVER'])
+        small = self._zone_with_medals(self.eg, 'Giza', 'Club B', ['BRONZE'])
+        rows = self.client.get(f'/api/v1/zones/{big.id}/ranking/').json()
+        by_id = {r['zone_id']: r for r in rows}
+        self.assertIn(big.id, by_id); self.assertIn(small.id, by_id)
+        self.assertEqual(by_id[big.id]['gold'], 2)
+        self.assertEqual(by_id[big.id]['silver'], 1)
+        self.assertEqual(by_id[big.id]['total'], 3)
+        self.assertEqual(by_id[small.id]['bronze'], 1)
+        self.assertEqual(by_id[small.id]['total'], 1)
+        # ordered by total desc
+        self.assertEqual([r['zone_id'] for r in rows][:2], [big.id, small.id])
+
+    def test_ranking_excludes_other_country_zones(self):
+        eg_zone = self._zone_with_medals(self.eg, 'Cairo', 'Club A', ['GOLD'])
+        tn_zone = self._zone_with_medals(self.tn, 'Tunis', 'Club T', ['GOLD'])
+        rows = self.client.get(f'/api/v1/zones/{eg_zone.id}/ranking/').json()
+        ids = {r['zone_id'] for r in rows}
+        self.assertIn(eg_zone.id, ids)
+        self.assertNotIn(tn_zone.id, ids)

@@ -602,6 +602,28 @@ class ZoneViewSet(viewsets.ModelViewSet):
                 break
         return out
 
+    @action(detail=True, methods=['get'])
+    def ranking(self, request, pk=None):
+        """Rank the zones of this zone's country by medals won by their clubs."""
+        zone = self.get_object()
+        rows = []
+        peers = Zone.objects.filter(country=zone.country)
+        for z in peers:
+            counts = {'GOLD': 0, 'SILVER': 0, 'BRONZE': 0}
+            for r in (aggregates.full_report_medals(z)
+                      .values('medal_type').annotate(n=Count('id'))):
+                if r['medal_type'] in counts:
+                    counts[r['medal_type']] = r['n']
+            total = counts['GOLD'] + counts['SILVER'] + counts['BRONZE']
+            rows.append({
+                'zone_id': z.id, 'zone_name': z.name,
+                'logo': z.logo.url if z.logo else None,
+                'gold': counts['GOLD'], 'silver': counts['SILVER'],
+                'bronze': counts['BRONZE'], 'total': total,
+            })
+        rows.sort(key=lambda r: (-r['total'], r['zone_name']))
+        return Response(rows)
+
 
 class ZoneBoardMemberViewSet(viewsets.ModelViewSet):
     queryset = ZoneBoardMember.objects.select_related('zone')

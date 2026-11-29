@@ -1081,6 +1081,7 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
     # otherwise new swimmers are left blank and matched swimmers keep the
     # nationality already on their DB profile.
     swimmer_fallback = None
+    _egypt_meet = bool(meet_country and getattr(meet_country, 'code', '') == 'EGY')
 
     # Get or create championship
     championship_created_now = False
@@ -1488,6 +1489,7 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
                     elif action == 'create':
                         swimmer_map[ind_key] = _create_swimmer(
                             result_data, swimmer_fallback, is_excel_format,
+                            egypt_format=_egypt_meet,
                             overrides=decision.get('overrides'))
                         created_swimmers += 1
                     else:
@@ -1535,6 +1537,7 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
                         else:
                             swimmer_map[ind_key] = _create_swimmer(
                                 result_data, swimmer_fallback, is_excel_format,
+                                egypt_format=_egypt_meet,
                                 overrides=decision.get('overrides'))
                             created_swimmers += 1
 
@@ -2257,7 +2260,7 @@ def _fill_classification_from_file(championship, meet_info):
         championship.save(update_fields=fields)
 
 
-def _create_swimmer(result_data, fallback_country=None, is_excel_format=False,
+def _create_swimmer(result_data, fallback_country=None, is_excel_format=False, egypt_format=False,
                     overrides=None):
     """Create a new swimmer from parsed result data.
 
@@ -2319,9 +2322,12 @@ def _create_swimmer(result_data, fallback_country=None, is_excel_format=False,
         name = result_data['swimmer_name'].strip()
     else:
         name = normalize_swimmer_name(result_data['swimmer_name'])
-        # Egyptian names: first name as-is, all subsequent words UPPERCASE
-        if nationality and getattr(nationality, 'code', '') == 'EGY':
-            name = egyptian_name_format(name)
+    # Egyptian convention: first name as-is, all subsequent words UPPERCASE.
+    # Applied to every name in an Egyptian meet (egypt_format) — including
+    # Excel exact names, because Egyptian federation files are Excel exports —
+    # and also whenever the swimmer's own nationality is Egyptian.
+    if egypt_format or (nationality and getattr(nationality, 'code', '') == 'EGY'):
+        name = egyptian_name_format(name)
 
     # Parse full date of birth if available
     dob = None

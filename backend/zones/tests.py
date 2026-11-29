@@ -526,3 +526,32 @@ class ZoneOutlookEndpointTests(TestCase):
             self._swim(c, sw, '2025-03-01', 5500)
         res = self.client.get(f'/api/v1/zones/{z.id}/depth/?pool=LCM')
         self.assertEqual(res.status_code, 200)
+
+
+class ZonePredictionEndpointTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False, sort_order=1)
+
+    def _swim(self, club, sw, date, cs):
+        champ = Championship.objects.create(name=f'M {date}', date=date, pool='LCM', country=self.eg)
+        Result.objects.create(swimmer=sw, championship=champ, event=self.ev, round_type='Finals',
+                              category='', team=club, time_centiseconds=cs, fina_points=600)
+
+    def test_prediction_single_club_zone_matches_team(self):
+        club = Team.objects.create(name='Club A', country=self.eg)
+        z = Zone.objects.create(country=self.eg, name='Z'); club.zone = z; club.save()
+        sw = Swimmer.objects.create(name='A One', sex='M', nationality=self.eg, club='Club A', birth_year=2008)
+        self._swim('Club A', sw, '2025-03-01', 5600)
+        self._swim('Club A', sw, '2026-03-01', 5500)
+        zj = self.client.get(f'/api/v1/zones/{z.id}/prediction/?pool=LCM').json()
+        tj = self.client.get(f'/api/v1/teams/{club.id}/prediction/?pool=LCM').json()
+        self.assertEqual(zj, tj)
+        self.assertTrue(zj['items'])  # at least one projection
+
+    def test_prediction_zero_member_zone_200(self):
+        z = Zone.objects.create(country=self.eg, name='Empty')
+        res = self.client.get(f'/api/v1/zones/{z.id}/prediction/?pool=LCM')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['items'], [])

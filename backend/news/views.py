@@ -54,4 +54,8 @@ class ArticleViewSet(viewsets.ModelViewSet):
         team = _int('team')
         if team:
             qs = qs.filter(team_id=team)
+        # Zone roll-up: all articles of the zone's member clubs.
+        zone = self.request.query_params.get('zone')
+        if zone:
+            qs = qs.filter(team__zone_id=zone) if str(zone).isdigit() else qs.none()
         return qs

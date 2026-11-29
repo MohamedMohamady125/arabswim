@@ -596,3 +596,43 @@ class ZoneRankingEndpointTests(TestCase):
         ids = {r['zone_id'] for r in rows}
         self.assertIn(eg_zone.id, ids)
         self.assertNotIn(tn_zone.id, ids)
+
+
+def _rows(res):
+    body = res.json()
+    return body['results'] if isinstance(body, dict) and 'results' in body else body
+
+
+class ZoneContentFilterTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.z = Zone.objects.create(country=self.eg, name='Cairo')
+        self.member = Team.objects.create(name='Club A', country=self.eg, zone=self.z)
+        self.outsider = Team.objects.create(name='Club X', country=self.eg)  # no zone
+
+    def test_news_zone_filter(self):
+        from news.models import Article
+        a_in = Article.objects.create(title='In', team=self.member, status='PUBLISHED', published_at='2025-01-01')
+        Article.objects.create(title='Out', team=self.outsider, status='PUBLISHED', published_at='2025-01-01')
+        ids = {r['id'] for r in _rows(self.client.get(f'/api/v1/news/?zone={self.z.id}'))}
+        self.assertEqual(ids, {a_in.id})
+        bad = self.client.get('/api/v1/news/?zone=abc')
+        self.assertEqual(_rows(bad), [])
+
+    def test_media_zone_filter(self):
+        from media_app.models import Album
+        al_in = Album.objects.create(title='In', team=self.member)
+        Album.objects.create(title='Out', team=self.outsider)
+        ids = {r['id'] for r in _rows(self.client.get(f'/api/v1/media/albums/?zone={self.z.id}'))}
+        self.assertEqual(ids, {al_in.id})
+        bad = self.client.get('/api/v1/media/albums/?zone=abc')
+        self.assertEqual(_rows(bad), [])
+
+    def test_training_zone_filter(self):
+        from teams.models import TrainingSession
+        t_in = TrainingSession.objects.create(team=self.member, date='2025-05-01', start_time='17:00')
+        TrainingSession.objects.create(team=self.outsider, date='2025-05-01', start_time='17:00')
+        ids = {r['id'] for r in _rows(self.client.get(f'/api/v1/training-sessions/?zone={self.z.id}'))}
+        self.assertEqual(ids, {t_in.id})
+        bad = self.client.get('/api/v1/training-sessions/?zone=abc')
+        self.assertEqual(_rows(bad), [])

@@ -28,6 +28,10 @@ class TrainingSessionViewSet(viewsets.ModelViewSet):
             qs = qs.filter(team_id=p['team'])
         if p.get('academy'):
             qs = qs.filter(academy_id=p['academy'])
+        # Zone roll-up: all sessions of the zone's member clubs.
+        zone = p.get('zone')
+        if zone:
+            qs = qs.filter(team__zone_id=zone) if str(zone).isdigit() else qs.none()
         month = p.get('month')  # YYYY-MM
         if month:
             try:
@@ -405,6 +409,73 @@ class TeamViewSet(viewsets.ModelViewSet):
                 })
 
         return Response(lines)
+
+    @action(detail=True, methods=['get'], url_path='season-progression')
+    def season_progression(self, request, pk=None):
+        """How the squad's level moves season by season, for one pool and sex:
+        the squad as a whole (swimmers, average and best World Aquatics
+        points) and the club's best time in every event each season."""
+        team = self.get_object()
+        pool = request.query_params.get('pool', 'LCM')
+        gender = request.query_params.get('gender', 'M')
+        if gender not in ('M', 'F'):
+            gender = 'M'
+
+        def _fmt_cs(cs):
+            minutes, rest = divmod(int(cs), 6000)
+            seconds, centis = divmod(rest, 100)
+            return f'{minutes}:{seconds:02d}.{centis:02d}' if minutes else f'{seconds}.{centis:02d}'
+
+        rows = (self._full_report_results(team)
+                .filter(swimmer__is_relay_team=False, event__is_relay=False, is_hc=False,
+                        championship__pool=pool, swimmer__sex=gender, time_centiseconds__gt=0)
+                .exclude(event__stroke='Open Water')
+                .values_list('championship__date__year', 'swimmer_id', 'swimmer__name', 'event_id',
+                             'event__name', 'event__stroke', 'event__distance', 'event__sort_order',
+                             'time_centiseconds', 'fina_points'))
+        years, events = {}, {}
+        for year, sid, sname, eid, ename, stroke, dist, order, cs, pts in rows:
+            y = years.setdefault(year, {'swimmers': {}, 'swims': 0, 'best': None})
+            y['swims'] += 1
+            pts = pts or 0
+            if pts > y['swimmers'].get(sid, 0) or sid not in y['swimmers']:
+                y['swimmers'][sid] = pts
+            if y['best'] is None or pts > y['best'][0]:
+                y['best'] = (pts, sname, sid, ename, cs)
+            ev = events.setdefault(eid, {'event_id': eid, 'name': ename, 'stroke': stroke,
+                                         'distance': dist, 'order': order or 0, 'seasons': {}})
+            cur = ev['seasons'].get(year)
+            if cur is None or cs < cur['cs']:
+                ev['seasons'][year] = {'cs': cs, 'time': _fmt_cs(cs), 'swimmer': sname, 'swimmer_id': sid,
+                                       'points': pts}
+        seasons = sorted(years)
+        squad = []
+        for year in seasons:
+            y = years[year]
+            scored = [p for p in y['swimmers'].values() if p > 0]
+            b = y['best']
+            squad.append({
+                'year': year, 'swimmers': len(y['swimmers']), 'swims': y['swims'],
+                'avg_points': round(sum(scored) / len(scored)) if scored else 0,
+                'best_points': b[0] if b else 0,
+                'best_swimmer': b[1] if b else '', 'best_swimmer_id': b[2] if b else None,
+                'best_event': b[3] if b else '', 'best_time': _fmt_cs(b[4]) if b else '',
+            })
+        out = []
+        for ev in sorted(events.values(), key=lambda e: (e['order'], e['distance'] or 0)):
+            ys = sorted(ev['seasons'])
+            first, last = ev['seasons'][ys[0]], ev['seasons'][ys[-1]]
+            best_year = min(ys, key=lambda yy: ev['seasons'][yy]['cs'])
+            out.append({
+                'event_id': ev['event_id'], 'name': ev['name'], 'stroke': ev['stroke'],
+                'distance': ev['distance'],
+                'seasons': {str(yy): ev['seasons'][yy] for yy in ys},
+                'record_year': best_year,
+                'change_cs': last['cs'] - first['cs'] if len(ys) > 1 else None,
+                'change_pct': round((last['cs'] - first['cs']) / first['cs'] * 100, 2) if len(ys) > 1 else None,
+                'from_year': ys[0], 'to_year': ys[-1],
+            })
+        return Response({'pool': pool, 'gender': gender, 'seasons': seasons, 'squad': squad, 'events': out})
 
     @action(detail=True, methods=['get'])
     def depth(self, request, pk=None):
@@ -872,11 +943,23 @@ class TeamViewSet(viewsets.ModelViewSet):
             self._full_report_results(team)
             .filter(swimmer__is_relay_team=False, event__is_relay=False,
                     championship__pool=pool, time_centiseconds__gt=0)
-            .values('swimmer_id', 'swimmer__name', 'event_id', 'event__name',
+            .values('swimmer_id', 'swimmer__name', 'swimmer__sex', 'swimmer__birth_year',
+                    'event_id', 'event__name', 'event__stroke', 'event__distance',
                     'championship__date__year')
             .annotate(best_cs=Min('time_centiseconds'))
             .order_by('swimmer_id', 'event_id', 'championship__date__year')
         )
+
+        # the club's own record per event and sex in this pool: what a
+        # projected time is measured against
+        club_rec = {}
+        for r in (self._full_report_results(team)
+                  .filter(swimmer__is_relay_team=False, event__is_relay=False, is_hc=False,
+                          championship__pool=pool, time_centiseconds__gt=0)
+                  .order_by('time_centiseconds')
+                  .values('event_id', 'swimmer__sex', 'swimmer_id', 'swimmer__name', 'time_centiseconds')):
+            club_rec.setdefault((r['event_id'], r['swimmer__sex']), r)
+        from importer.points import calculate_points
 
         groups = {}
         for row in seasonal:
@@ -886,6 +969,10 @@ class TeamViewSet(viewsets.ModelViewSet):
                 'swimmer_name': row['swimmer__name'],
                 'event_id': row['event_id'],
                 'event_name': row['event__name'],
+                'sex': row['swimmer__sex'],
+                'birth_year': row['swimmer__birth_year'],
+                'stroke': row['event__stroke'],
+                'distance': row['event__distance'],
                 'seasons': [],
             })['seasons'].append(
                 {'year': row['championship__date__year'], 'best_cs': row['best_cs']})
@@ -913,11 +1000,25 @@ class TeamViewSet(viewsets.ModelViewSet):
             delta_cs = predicted_cs - current_best
             delta_pct = round((delta_cs / current_best) * 100, 2)
             trend = 'improving' if delta_cs < -25 else 'declining' if delta_cs > 25 else 'steady'
+            rec = club_rec.get((g['event_id'], g['sex']))
+            rec_cs = rec['time_centiseconds'] if rec else None
             items.append({
                 'swimmer_id': g['swimmer_id'],
                 'swimmer_name': g['swimmer_name'],
                 'event_id': g['event_id'],
                 'event_name': g['event_name'],
+                'sex': g['sex'],
+                'age': (current_year - g['birth_year']) if g['birth_year'] else None,
+                'stroke': g['stroke'],
+                'distance': g['distance'],
+                'current_points': calculate_points(current_best, g['event_name'], g['sex'], pool),
+                'predicted_points': calculate_points(int(round(predicted_cs)), g['event_name'], g['sex'], pool),
+                'club_record': _fmt_cs(rec_cs) if rec_cs else None,
+                'club_record_cs': rec_cs,
+                'club_record_holder': rec['swimmer__name'] if rec else None,
+                'club_record_holder_id': rec['swimmer_id'] if rec else None,
+                # a projected time under the standing club record
+                'beats_club_record': bool(rec_cs and round(predicted_cs) < rec_cs),
                 'pool': pool,
                 'seasons': [
                     {'year': s['year'], 'best_cs': s['best_cs'], 'best': _fmt_cs(s['best_cs'])}
@@ -933,8 +1034,90 @@ class TeamViewSet(viewsets.ModelViewSet):
                 'trend': trend,
             })
 
-        items.sort(key=lambda x: x['delta_cs'])
-        return Response({'pool': pool, 'items': items[:60]})
+        items.sort(key=lambda x: x['delta_pct'])
+
+        # the squad as a whole
+        swimmers = {i['swimmer_id'] for i in items}
+        up = [i for i in items if i['trend'] == 'improving']
+        by_stroke = {}
+        for i in items:
+            b = by_stroke.setdefault(i['stroke'], {'stroke': i['stroke'], 'n': 0, 'sum': 0.0})
+            b['n'] += 1
+            b['sum'] += i['delta_pct']
+        summary = {
+            'swimmers': len(swimmers),
+            'projections': len(items),
+            'improving': len(up),
+            'steady': sum(1 for i in items if i['trend'] == 'steady'),
+            'declining': sum(1 for i in items if i['trend'] == 'declining'),
+            'swimmers_improving': len({i['swimmer_id'] for i in up}),
+            'avg_gain_pct': round(-sum(i['delta_pct'] for i in up) / len(up), 2) if up else 0,
+            'record_threats': sum(1 for i in items if i['beats_club_record']),
+            'target_year': max((i['target_year'] for i in items), default=current_year + 1),
+            'by_stroke': sorted(
+                ({'stroke': b['stroke'], 'count': b['n'], 'avg_pct': round(b['sum'] / b['n'], 2)}
+                 for b in by_stroke.values() if b['n'] >= 3),
+                key=lambda b: b['avg_pct']),
+        }
+
+        return Response({'pool': pool, 'items': items[:400], 'summary': summary,
+                         'next_meets': self._meet_outlook(team)})
+
+    def _meet_outlook(self, team):
+        """What the upcoming-meet predictions say about this team: its expected
+        medals and best medal chances at the next meets it can enter."""
+        try:
+            from predictions.views import _upcoming_qs, _get_or_compute
+        except Exception:
+            return []
+        name = (team.name or '').strip().lower()
+        country = team.country.name.lower() if team.country_id else ''
+        out = []
+        for ch in _upcoming_qs()[:8]:
+            national = bool(ch.classification_id) and ch.classification.name in ('National', 'Other')
+            # a club races at its own country's meets, a national team at meets between nations
+            if team.is_national_team == national:
+                continue
+            if national and ch.country_id != team.country_id:
+                continue
+            try:
+                data = _get_or_compute(ch).data or {}
+            except Exception:
+                continue
+            exp = {'gold': 0.0, 'silver': 0.0, 'bronze': 0.0}
+            chances = []
+            for ev in data.get('events', []):
+                for f in ev.get('field', []):
+                    mine = ((f.get('club') or '').strip().lower() == name if national
+                            else (f.get('country_name') or '').strip().lower() == country)
+                    if not mine:
+                        continue
+                    exp['gold'] += (f.get('p_gold') or 0) / 100
+                    exp['silver'] += (f.get('p_silver') or 0) / 100
+                    exp['bronze'] += (f.get('p_bronze') or 0) / 100
+                    if (f.get('p_medal') or 0) >= 15:
+                        chances.append({
+                            'swimmer_id': f.get('swimmer_id'), 'name': f.get('name'),
+                            'event': ev.get('event'), 'gender': ev.get('gender'),
+                            'age_group': ev.get('age_group'), 'seed': f.get('seed'),
+                            'p_medal': f.get('p_medal'), 'p_gold': f.get('p_gold'),
+                            'status': f.get('status'), 'place_range': f.get('place_range'),
+                        })
+            if not chances:
+                continue
+            chances.sort(key=lambda c: (-(c['p_gold'] or 0), -(c['p_medal'] or 0)))
+            out.append({
+                'id': ch.id, 'name': ch.name, 'date': ch.date, 'end_date': ch.end_date,
+                'pool': ch.pool, 'location': ch.location,
+                'expected': {k: round(v, 1) for k, v in exp.items()},
+                'expected_total': round(sum(exp.values()), 1),
+                'gold_favourites': sum(1 for c in chances if (c['p_gold'] or 0) >= 50),
+                'medal_chances': len(chances),
+                'chances': chances[:8],
+            })
+            if len(out) == 2:
+                break
+        return out
 
 
 class TrophyViewSet(viewsets.ModelViewSet):

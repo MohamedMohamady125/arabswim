@@ -36,6 +36,10 @@ class AlbumViewSet(viewsets.ModelViewSet):
         championship = self.request.query_params.get('championship')
         if championship and str(championship).isdigit():
             qs = qs.filter(championship_id=championship)
+        # Zone roll-up: all albums of the zone's member clubs.
+        zone = self.request.query_params.get('zone')
+        if zone:
+            qs = qs.filter(team__zone_id=zone) if str(zone).isdigit() else qs.none()
         return qs
 
     @action(detail=False, methods=['post'], url_path='for-championship')

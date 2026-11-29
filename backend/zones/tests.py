@@ -327,3 +327,72 @@ class ZoneClubAssignmentTests(TestCase):
         self.c1.refresh_from_db(); self.c2.refresh_from_db()
         self.assertIsNone(self.c1.zone_id)
         self.assertIsNone(self.c2.zone_id)
+
+
+from zones import aggregates
+
+
+class ZoneAggregateTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False)
+
+    def _champ(self, name='Meet', zone=None):
+        return Championship.objects.create(name=name, date='2025-03-01', pool='LCM',
+                                           country=self.eg, zone=zone)
+
+    def _swim_for(self, club, champ, name=None, cs=5500):
+        sw = Swimmer.objects.create(name=name or f'S {club}', sex='M',
+                                    nationality=self.eg, club=club)
+        r = Result.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                                  round_type='Finals', category='', team=club,
+                                  time_centiseconds=cs)
+        return sw, r
+
+    def test_single_club_zone_roster_matches_club(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        Team.objects.create(name='Club A', country=self.eg, zone=z)
+        champ = self._champ(zone=z)
+        sw, _ = self._swim_for('Club A', champ)
+        oracle = set(Result.objects.filter(team__iexact='Club A', swimmer__is_relay_team=False)
+                     .values_list('swimmer_id', flat=True).distinct())
+        self.assertEqual(set(aggregates.roster_ids(z)), oracle)
+        self.assertEqual(set(aggregates.roster_ids(z)), {sw.id})
+
+    def test_two_club_zone_roster_is_union(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        for c in ('Club A', 'Club B'):
+            Team.objects.create(name=c, country=self.eg, zone=z)
+        champ = self._champ(zone=z)
+        s1, _ = self._swim_for('Club A', champ, name='Shared', cs=5500)
+        # same swimmer also raced for Club B
+        Result.objects.create(swimmer=s1, championship=champ, event=self.ev,
+                              round_type='Finals', category='', team='Club B', time_centiseconds=5600)
+        s2, _ = self._swim_for('Club B', champ, name='Only B', cs=5700)
+        self.assertEqual(sorted(aggregates.roster_ids(z)), sorted({s1.id, s2.id}))
+        # s1 appears once despite two member-club swims
+        self.assertEqual(list(aggregates.roster_ids(z)).count(s1.id), 1)
+
+    def test_non_member_swim_excluded(self):
+        z = Zone.objects.create(country=self.eg, name='Cairo')
+        Team.objects.create(name='Club A', country=self.eg, zone=z)
+        Team.objects.create(name='Outsider FC', country=self.eg)  # non-member, non-national
+        champ = self._champ(zone=z)
+        sw, member_r = self._swim_for('Club A', champ)
+        outside_r = Result.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                                          round_type='Finals', category='', team='Outsider FC',
+                                          time_centiseconds=5400)
+        Medal.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                             medal_type='GOLD', result=outside_r)
+        result_ids = set(aggregates.full_report_results(z).values_list('id', flat=True))
+        self.assertIn(member_r.id, result_ids)
+        self.assertNotIn(outside_r.id, result_ids)
+        medal_result_ids = set(aggregates.full_report_medals(z).values_list('result_id', flat=True))
+        self.assertNotIn(outside_r.id, medal_result_ids)
+
+    def test_zero_member_zone_is_empty(self):
+        z = Zone.objects.create(country=self.eg, name='Empty')
+        self.assertEqual(aggregates.roster_ids(z), [])
+        self.assertEqual(aggregates.full_report_results(z).count(), 0)
+        self.assertEqual(aggregates.full_report_medals(z).count(), 0)

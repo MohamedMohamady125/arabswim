@@ -473,3 +473,56 @@ class ZoneReportEndpointTests(TestCase):
         res = self.client.get(f'/api/v1/zones/{z.id}/records/')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), [])
+
+
+class ZoneOutlookEndpointTests(TestCase):
+    """Parity oracle for progression / season-progression / depth."""
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.ev = Event.objects.create(name='100 M Freestyle', distance=100,
+                                       stroke='Freestyle', is_relay=False, sort_order=1)
+
+    def _club(self, name, zone=None):
+        return Team.objects.create(name=name, country=self.eg, zone=zone)
+
+    def _swim(self, club, sw, date, cs, fina=600):
+        champ = Championship.objects.create(name=f'M {date}', date=date, pool='LCM', country=self.eg)
+        return Result.objects.create(swimmer=sw, championship=champ, event=self.ev,
+                                     round_type='Finals', category='', team=club,
+                                     time_centiseconds=cs, fina_points=fina)
+
+    def _one_club_zone_with_data(self):
+        club = self._club('Club A')
+        z = Zone.objects.create(country=self.eg, name='Z'); club.zone = z; club.save()
+        sw = Swimmer.objects.create(name='A One', sex='M', nationality=self.eg, club='Club A')
+        self._swim('Club A', sw, '2024-03-01', 5600)
+        self._swim('Club A', sw, '2025-03-01', 5500)
+        return club, z
+
+    def test_progression_matches_team(self):
+        club, z = self._one_club_zone_with_data()
+        zj = self.client.get(f'/api/v1/zones/{z.id}/progression/?stroke=Freestyle&pool=LCM').json()
+        tj = self.client.get(f'/api/v1/teams/{club.id}/progression/?stroke=Freestyle&pool=LCM').json()
+        self.assertEqual(zj, tj)
+        self.assertTrue(zj)  # non-empty
+
+    def test_season_progression_matches_team(self):
+        club, z = self._one_club_zone_with_data()
+        zj = self.client.get(f'/api/v1/zones/{z.id}/season-progression/?pool=LCM&gender=M').json()
+        tj = self.client.get(f'/api/v1/teams/{club.id}/season-progression/?pool=LCM&gender=M').json()
+        self.assertEqual(zj, tj)
+
+    def test_depth_matches_team(self):
+        club, z = self._one_club_zone_with_data()
+        zj = self.client.get(f'/api/v1/zones/{z.id}/depth/?pool=LCM').json()
+        tj = self.client.get(f'/api/v1/teams/{club.id}/depth/?pool=LCM').json()
+        self.assertEqual(zj, tj)
+
+    def test_depth_two_club_zone_runs_200(self):
+        z = Zone.objects.create(country=self.eg, name='Z')
+        for c in ('Club A', 'Club B'):
+            club = self._club(c, zone=z)
+            sw = Swimmer.objects.create(name=f'S {c}', sex='M', nationality=self.eg, club=c)
+            self._swim(c, sw, '2025-03-01', 5500)
+        res = self.client.get(f'/api/v1/zones/{z.id}/depth/?pool=LCM')
+        self.assertEqual(res.status_code, 200)

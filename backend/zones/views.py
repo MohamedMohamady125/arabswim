@@ -254,6 +254,192 @@ class ZoneViewSet(viewsets.ModelViewSet):
         } for r in results]
         return Response(data)
 
+    @action(detail=True, methods=['get'])
+    def progression(self, request, pk=None):
+        """Time progression for the zone's swimmers by stroke."""
+        from django.db.models import Min
+        zone = self.get_object()
+        stroke = request.query_params.get('stroke', 'Freestyle')
+        pool = request.query_params.get('pool', 'LCM')
+
+        def _fmt_cs(cs):
+            minutes = cs // 6000
+            seconds = (cs % 6000) // 100
+            centis = cs % 100
+            return f'{minutes}:{seconds:02d}.{centis:02d}' if minutes else f'{seconds}.{centis:02d}'
+
+        base_qs = aggregates.full_report_results(zone).filter(
+            swimmer__is_relay_team=False, championship__pool=pool, event__is_relay=False,
+            event__stroke=stroke, time_centiseconds__gt=0,
+        )
+        event_stats = (base_qs.values('event_id', 'event__name', 'event__sort_order')
+                       .annotate(count=Count('id'), best=Min('time_centiseconds'))
+                       .order_by('event__sort_order', 'event__distance'))
+        lines = []
+        for es in event_stats:
+            chrono = (base_qs.filter(event_id=es['event_id'])
+                      .select_related('championship', 'swimmer').order_by('-championship__date')[:5])
+            points = [{
+                'date': r.championship.date.isoformat(),
+                'time': _fmt_cs(r.time_centiseconds),
+                'time_cs': r.time_centiseconds,
+                'meet': r.championship.name,
+                'swimmer': r.swimmer.name,
+                'fina': r.fina_points,
+            } for r in reversed(list(chrono))]
+            if points:
+                lines.append({'event_id': es['event_id'], 'event_name': es['event__name'], 'points': points})
+        return Response(lines)
+
+    @action(detail=True, methods=['get'], url_path='season-progression')
+    def season_progression(self, request, pk=None):
+        """Season-by-season squad level for the zone, one pool and sex."""
+        zone = self.get_object()
+        pool = request.query_params.get('pool', 'LCM')
+        gender = request.query_params.get('gender', 'M')
+        if gender not in ('M', 'F'):
+            gender = 'M'
+
+        def _fmt_cs(cs):
+            minutes, rest = divmod(int(cs), 6000)
+            seconds, centis = divmod(rest, 100)
+            return f'{minutes}:{seconds:02d}.{centis:02d}' if minutes else f'{seconds}.{centis:02d}'
+
+        rows = (aggregates.full_report_results(zone)
+                .filter(swimmer__is_relay_team=False, event__is_relay=False, is_hc=False,
+                        championship__pool=pool, swimmer__sex=gender, time_centiseconds__gt=0)
+                .exclude(event__stroke='Open Water')
+                .values_list('championship__date__year', 'swimmer_id', 'swimmer__name', 'event_id',
+                             'event__name', 'event__stroke', 'event__distance', 'event__sort_order',
+                             'time_centiseconds', 'fina_points'))
+        years, events = {}, {}
+        for year, sid, sname, eid, ename, stroke, dist, order, cs, pts in rows:
+            y = years.setdefault(year, {'swimmers': {}, 'swims': 0, 'best': None})
+            y['swims'] += 1
+            pts = pts or 0
+            if pts > y['swimmers'].get(sid, 0) or sid not in y['swimmers']:
+                y['swimmers'][sid] = pts
+            if y['best'] is None or pts > y['best'][0]:
+                y['best'] = (pts, sname, sid, ename, cs)
+            ev = events.setdefault(eid, {'event_id': eid, 'name': ename, 'stroke': stroke,
+                                         'distance': dist, 'order': order or 0, 'seasons': {}})
+            cur = ev['seasons'].get(year)
+            if cur is None or cs < cur['cs']:
+                ev['seasons'][year] = {'cs': cs, 'time': _fmt_cs(cs), 'swimmer': sname,
+                                       'swimmer_id': sid, 'points': pts}
+        seasons = sorted(years)
+        squad = []
+        for year in seasons:
+            y = years[year]
+            scored = [p for p in y['swimmers'].values() if p > 0]
+            b = y['best']
+            squad.append({
+                'year': year, 'swimmers': len(y['swimmers']), 'swims': y['swims'],
+                'avg_points': round(sum(scored) / len(scored)) if scored else 0,
+                'best_points': b[0] if b else 0,
+                'best_swimmer': b[1] if b else '', 'best_swimmer_id': b[2] if b else None,
+                'best_event': b[3] if b else '', 'best_time': _fmt_cs(b[4]) if b else '',
+            })
+        out = []
+        for ev in sorted(events.values(), key=lambda e: (e['order'], e['distance'] or 0)):
+            ys = sorted(ev['seasons'])
+            first, last = ev['seasons'][ys[0]], ev['seasons'][ys[-1]]
+            best_year = min(ys, key=lambda yy: ev['seasons'][yy]['cs'])
+            out.append({
+                'event_id': ev['event_id'], 'name': ev['name'], 'stroke': ev['stroke'],
+                'distance': ev['distance'],
+                'seasons': {str(yy): ev['seasons'][yy] for yy in ys},
+                'record_year': best_year,
+                'change_cs': last['cs'] - first['cs'] if len(ys) > 1 else None,
+                'change_pct': round((last['cs'] - first['cs']) / first['cs'] * 100, 2) if len(ys) > 1 else None,
+                'from_year': ys[0], 'to_year': ys[-1],
+            })
+        return Response({'pool': pool, 'gender': gender, 'seasons': seasons, 'squad': squad, 'events': out})
+
+    @action(detail=True, methods=['get'])
+    def depth(self, request, pk=None):
+        """Squad depth per event across the zone's member clubs."""
+        from django.db.models import Min, Max
+        zone = self.get_object()
+        pool = request.query_params.get('pool', 'LCM')
+        gender = request.query_params.get('gender')
+
+        def _fmt_cs(cs):
+            minutes = cs // 6000
+            seconds = (cs % 6000) // 100
+            centis = cs % 100
+            return f'{minutes}:{seconds:02d}.{centis:02d}' if minutes else f'{seconds}.{centis:02d}'
+
+        base = aggregates.full_report_results(zone).filter(
+            swimmer__is_relay_team=False, event__is_relay=False,
+            time_centiseconds__gt=0, championship__pool=pool,
+        )
+        if gender in ('M', 'F'):
+            base = base.filter(swimmer__sex=gender)
+
+        event_id = request.query_params.get('event')
+        if event_id:
+            if not event_id.isdigit():
+                event_id = 0
+            rows = (base.filter(event_id=event_id)
+                    .select_related('swimmer', 'championship', 'event').order_by('time_centiseconds'))
+            seen, swimmers, event = set(), [], None
+            for r in rows:
+                event = event or r.event
+                if r.swimmer_id in seen:
+                    continue
+                seen.add(r.swimmer_id)
+                sw = r.swimmer
+                dob = getattr(sw, 'date_of_birth', None)
+                swimmers.append({
+                    'swimmer_id': sw.id, 'name': sw.name, 'sex': sw.sex,
+                    'birth_year': dob.year if dob else getattr(sw, 'birth_year', None),
+                    'photo': sw.photo.url if sw.photo else None,
+                    'time': _fmt_cs(r.time_centiseconds), 'time_cs': r.time_centiseconds,
+                    'fina_points': r.fina_points, 'age': r.age_at_competition,
+                    'meet_id': r.championship_id, 'meet_name': r.championship.name,
+                    'date': str(r.championship.date) if r.championship.date else None,
+                    'round_type': r.round_type,
+                })
+            if event is None:
+                from core.models import Event
+                event = Event.objects.filter(id=event_id).first()
+            return Response({
+                'event': {'id': event.id, 'name': event.name, 'stroke': event.stroke,
+                          'distance': event.distance} if event else None,
+                'pool': pool, 'gender': gender or '',
+                # keep the team-shaped key so the shared DepthTab renders unchanged
+                'team': {'id': zone.id, 'name': zone.name, 'is_academy': False, 'is_national_team': False},
+                'swimmers': swimmers,
+            })
+
+        best = (base.values('event_id', 'event__name', 'event__stroke', 'event__distance',
+                            'event__sort_order', 'swimmer_id', 'swimmer__name')
+                .annotate(best_cs=Min('time_centiseconds'), best_fina=Max('fina_points')))
+        events = {}
+        for row in best:
+            eid = row['event_id']
+            ev = events.setdefault(eid, {
+                'event_id': eid, 'event_name': row['event__name'],
+                'stroke': row['event__stroke'], 'distance': row['event__distance'],
+                'sort_order': row['event__sort_order'] or 0, 'swimmers': [],
+            })
+            ev['swimmers'].append({
+                'swimmer_id': row['swimmer_id'], 'name': row['swimmer__name'],
+                'time': _fmt_cs(row['best_cs']), 'time_cs': row['best_cs'],
+                'fina_points': row['best_fina'],
+            })
+        out = []
+        for ev in events.values():
+            ev['swimmers'].sort(key=lambda s: (s['time_cs'], s['name'] or ''))
+            out.append({
+                'event_id': ev['event_id'], 'event_name': ev['event_name'],
+                'stroke': ev['stroke'], 'distance': ev['distance'],
+                'swimmer_count': len(ev['swimmers']), 'top': ev['swimmers'][:5],
+            })
+        out.sort(key=lambda e: (events[e['event_id']]['sort_order'], e['distance']))
+        return Response(out)
+
 
 class ZoneBoardMemberViewSet(viewsets.ModelViewSet):
     queryset = ZoneBoardMember.objects.select_related('zone')

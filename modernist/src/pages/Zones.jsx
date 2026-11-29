@@ -195,7 +195,6 @@ export default function Zones() {
             {listCountries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
-        {isAdmin && <button className="btn btn-primary" style={{ flex: 'none', fontSize: 12 }} onClick={() => setModal({ zone: null })}>+ Add zone</button>}
         {notice && <span role="status" style={{ flex: 'none', fontSize: 12, color: 'var(--asw-fast)' }}>{notice} ✓</span>}
       </FilterBar>
 

@@ -38,21 +38,33 @@ class ZoneListSerializer(serializers.ModelSerializer):
 class ZoneDetailSerializer(serializers.ModelSerializer):
     country_detail = CountrySerializer(source='country', read_only=True)
     trophies = ZoneTrophySerializer(many=True, read_only=True)
+    member_club_ids = serializers.SerializerMethodField()
 
     class Meta:
         model = Zone
         fields = '__all__'
 
+    def get_member_club_ids(self, obj):
+        return list(obj.clubs.values_list('id', flat=True))
+
 
 class ZoneCreateUpdateSerializer(serializers.ModelSerializer):
     trophies_data = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    club_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
 
     class Meta:
         model = Zone
         fields = ['id', 'name', 'country', 'logo', 'banner', 'founded_year', 'description',
                   'website', 'address', 'email', 'phone',
                   'instagram_url', 'facebook_url', 'youtube_url', 'tiktok_url', 'x_url',
-                  'trophies_data']
+                  'trophies_data', 'club_ids']
+
+    def _assign_clubs(self, zone, club_ids):
+        from teams.models import Team
+        ids = [int(i) for i in (club_ids or [])]
+        Team.objects.filter(zone=zone).exclude(id__in=ids).update(zone=None)
+        if ids:
+            Team.objects.filter(id__in=ids).update(zone=zone)
 
     def validate(self, attrs):
         from core.social import clean_social_fields
@@ -70,15 +82,21 @@ class ZoneCreateUpdateSerializer(serializers.ModelSerializer):
             return []
 
     def create(self, validated_data):
+        club_ids = validated_data.pop('club_ids', None)
         trophies_data = self._parse_trophies(validated_data.pop('trophies_data', ''))
         zone = Zone.objects.create(**validated_data)
+        if club_ids is not None:
+            self._assign_clubs(zone, club_ids)
         for t in trophies_data:
             if t.get('name') and t.get('year'):
                 ZoneTrophy.objects.create(zone=zone, name=t['name'], year=int(t['year']))
         return zone
 
     def update(self, instance, validated_data):
+        club_ids = validated_data.pop('club_ids', None)
         trophies_raw = validated_data.pop('trophies_data', None)
+        if club_ids is not None:
+            self._assign_clubs(instance, club_ids)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()

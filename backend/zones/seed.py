@@ -46,16 +46,9 @@ def seed_divisions():
     from championships.models import Classification
     from .models import Zone
 
-    created = 0
-    for code, names in DIVISIONS.items():
-        country = Country.objects.filter(code=code).first()
-        if not country:
-            continue
-        for name in names:
-            _, was_created = Zone.objects.get_or_create(country=country, name=name)
-            created += int(was_created)
-
+    # Zones are created by admins in the dashboard, not pre-seeded. We keep
+    # only the "Regional" classification and the hidden feature flag here.
     if not Classification.objects.filter(name__iexact='Regional').exists():
         Classification.objects.create(name='Regional')
     SiteFeature.objects.get_or_create(key='zones', defaults={'enabled': False})
-    return created
+    return 0

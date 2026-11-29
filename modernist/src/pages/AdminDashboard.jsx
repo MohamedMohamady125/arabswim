@@ -6,6 +6,8 @@ import { getSponsors, createSponsor, updateSponsor, deleteSponsor } from '../api
 import { useFeatures } from '../context/FeaturesContext'
 import { FEATURE_GROUPS } from '../featureRegistry'
 import { getTeams } from '../api/teams'
+import { getZones, getZone, deleteZone } from '../api/zones'
+import api from '../api/client'
 import { getAcademies } from '../api/academies'
 import { PageHead, SectHead, Loading, notify, Empty, Seg, Done } from '../components/ui'
 import { mediaUrl } from '../utils'
@@ -695,6 +697,121 @@ const TOOLS = [
   ['Website analytics', '/admin/analytics', 'Visitors, page views and traffic sources'],
 ]
 
+function ZonesManager() {
+  const [zones, setZones] = useState([])
+  const [countries, setCountries] = useState([])
+  const [clubs, setClubs] = useState([])
+  const [form, setForm] = useState({ id: null, country: '', name: '', clubIds: [] })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    getZones({ page_size: 300 }).then((r) => setZones(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {})
+    getCountries().then((r) => setCountries(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {})
+  }, [reloadKey])
+
+  useEffect(() => {
+    if (!form.country) { setClubs([]); return }
+    getTeams({ country: form.country, ordering: 'name', page_size: 500 })
+      .then((r) => setClubs((Array.isArray(r.data) ? r.data : r.data?.results || []).filter((t) => !t.is_national_team)))
+      .catch(() => setClubs([]))
+  }, [form.country])
+
+  const toggleClub = (id) => setForm((f) => ({ ...f, clubIds: f.clubIds.includes(id) ? f.clubIds.filter((x) => x !== id) : [...f.clubIds, id] }))
+  const reset = () => { setForm({ id: null, country: '', name: '', clubIds: [] }); setErr('') }
+
+  const edit = async (z) => {
+    try {
+      const { data } = await getZone(z.id)
+      setForm({ id: z.id, country: String(data.country || ''), name: data.name || '', clubIds: data.member_club_ids || [] })
+    } catch { /* ignore */ }
+  }
+
+  const save = async () => {
+    if (!form.country || !form.name.trim()) { setErr('Country and name are required'); return }
+    setBusy(true); setErr('')
+    try {
+      const payload = { country: Number(form.country), name: form.name.trim(), club_ids: form.clubIds }
+      if (form.id) await api.patch(`/zones/${form.id}/`, payload)
+      else await api.post('/zones/', payload)
+      reset(); setReloadKey((k) => k + 1); notify('Zone saved')
+    } catch (e) {
+      const d = e?.response?.data
+      setErr(d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${[].concat(v).join(' ')}`).join(' · ') : 'Could not save the zone.')
+    }
+    setBusy(false)
+  }
+
+  const remove = async (z) => {
+    if (!window.confirm(`Delete zone ${z.name}? Its clubs stay, just unassigned.`)) return
+    try { await deleteZone(z.id); setReloadKey((k) => k + 1); notify('Zone deleted') } catch { notify('Could not delete the zone.') }
+  }
+
+  const countryName = (id) => countries.find((c) => String(c.id) === String(id))?.name || ''
+
+  return (
+    <div>
+      {/* Create / edit (Proximity: the three inputs sit together) */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, maxWidth: 640 }}>
+        <label><div className="kicker" style={{ marginBottom: 4 }}>Country</div>
+          <select className="select" style={{ width: '100%' }} value={form.country}
+            onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, clubIds: f.id ? f.clubIds : [] }))}>
+            <option value="">Select country…</option>
+            {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label><div className="kicker" style={{ marginBottom: 4 }}>Zone name</div>
+          <input className="input" style={{ width: '100%' }} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Cairo Swimming Zone" />
+        </label>
+      </div>
+
+      {form.country && (
+        <div style={{ marginTop: 12, maxWidth: 640 }}>
+          <div className="kicker" style={{ marginBottom: 6 }}>Clubs in this zone{form.clubIds.length ? ` · ${form.clubIds.length} selected` : ''}</div>
+          {clubs.length === 0 ? (
+            <div className="text-muted" style={{ fontSize: 13 }}>No clubs found for {countryName(form.country)}.</div>
+          ) : (
+            <div style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid var(--color-neutral-300)', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
+              {clubs.map((c) => (
+                <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={form.clubIds.includes(c.id)} onChange={() => toggleClub(c.id)} />
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {err && <div role="alert" style={{ color: 'var(--asw-slow)', fontSize: 13, marginTop: 8 }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : (form.id ? 'Save zone' : 'Create zone')}</button>
+        {form.id && <button className="btn btn-secondary" onClick={reset} disabled={busy}>Cancel</button>}
+      </div>
+
+      {/* Existing zones */}
+      <div style={{ marginTop: 20 }}>
+        {zones.length === 0 ? (
+          <div className="text-muted" style={{ fontSize: 13 }}>No zones yet. Create one above.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 640 }}>
+            {zones.map((z) => (
+              <div key={z.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 12px', border: '1px solid var(--color-neutral-300)' }}>
+                <span style={{ fontSize: 13 }}><strong>{z.name}</strong> <span className="text-muted">· {z.country_detail?.name || ''}</span></span>
+                <span style={{ display: 'flex', gap: 6 }}>
+                  <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={() => edit(z)}>Edit</button>
+                  <button className="btn btn-secondary" style={{ fontSize: 12, color: 'var(--asw-slow)' }} onClick={() => remove(z)}>Delete</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function AdminDashboard() {
   // Hick's Law: the page used to be eight stacked sections with the two work
   // queues at the very bottom. It is now four tabs, opening on what is waiting.
@@ -772,6 +889,14 @@ export default function AdminDashboard() {
           <div className="pad">
             <SectHead title="Partners" />
             <PartnersManager />
+          </div>
+          <div className="pad">
+            <SectHead title="Zones" />
+            <p className="text-muted" style={{ fontSize: 13, margin: '-4px 0 16px', maxWidth: 640 }}>
+              Create a regional zone: pick its country, name it, and tick the clubs in it. Meets
+              classified “Regional” for that country can then be assigned to the zone on import.
+            </p>
+            <ZonesManager />
           </div>
         </>
       )}

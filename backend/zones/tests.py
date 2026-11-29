@@ -134,18 +134,12 @@ from core.models import SiteFeature
 
 
 class ZoneSeedTests(TestCase):
-    def test_seed_is_idempotent_and_counts_match(self):
+    def test_seed_creates_regional_and_flag_but_no_zones(self):
         from zones.seed import seed_divisions
         Country.objects.create(name='Egypt', code='EGY')
-        Country.objects.create(name='Tunisia', code='TUN')
-        Country.objects.create(name='Algeria', code='ALG')
-        Country.objects.create(name='Morocco', code='MAR')
         seed_divisions()
         seed_divisions()  # idempotent
-        self.assertEqual(Zone.objects.filter(country__code='EGY').count(), 27)
-        self.assertEqual(Zone.objects.filter(country__code='TUN').count(), 24)
-        self.assertEqual(Zone.objects.filter(country__code='ALG').count(), 58)
-        self.assertEqual(Zone.objects.filter(country__code='MAR').count(), 12)
+        self.assertEqual(Zone.objects.count(), 0)  # zones are admin-created, not pre-seeded
         self.assertTrue(Classification.objects.filter(name='Regional').exists())
         self.assertFalse(SiteFeature.objects.get(key='zones').enabled)
 
@@ -273,3 +267,42 @@ class TeamZoneAssignTests(TestCase):
         self.assertEqual(res.status_code, 200)
         t.refresh_from_db()
         self.assertEqual(t.zone_id, z.id)
+
+
+class ZoneClubAssignmentTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY')
+        self.admin = User.objects.create_user(username='adm3', password='x', role='ADMIN')
+        self.c1 = Team.objects.create(name='Club One', country=self.eg)
+        self.c2 = Team.objects.create(name='Club Two', country=self.eg)
+
+    def test_create_zone_assigns_clubs(self):
+        self.client.force_login(self.admin)
+        res = self.client.post('/api/v1/zones/',
+                               {'name': 'Cairo', 'country': self.eg.id, 'club_ids': [self.c1.id, self.c2.id]},
+                               content_type='application/json')
+        self.assertEqual(res.status_code, 201)
+        zid = res.json()['id']
+        self.c1.refresh_from_db(); self.c2.refresh_from_db()
+        self.assertEqual(self.c1.zone_id, zid)
+        self.assertEqual(self.c2.zone_id, zid)
+
+    def test_update_zone_reassigns_clubs(self):
+        from zones.models import Zone
+        z = Zone.objects.create(country=self.eg, name='Giza')
+        self.c1.zone = z; self.c1.save()
+        self.client.force_login(self.admin)
+        # replace membership: drop c1, add c2
+        res = self.client.patch(f'/api/v1/zones/{z.id}/',
+                                {'club_ids': [self.c2.id]}, content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        self.c1.refresh_from_db(); self.c2.refresh_from_db()
+        self.assertIsNone(self.c1.zone_id)
+        self.assertEqual(self.c2.zone_id, z.id)
+
+    def test_detail_exposes_member_club_ids(self):
+        from zones.models import Zone
+        z = Zone.objects.create(country=self.eg, name='Luxor')
+        self.c1.zone = z; self.c1.save()
+        res = self.client.get(f'/api/v1/zones/{z.id}/')
+        self.assertIn(self.c1.id, res.json()['member_club_ids'])

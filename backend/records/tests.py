@@ -339,3 +339,57 @@ class RecordGoesWithItsResultTests(_Fixture):
         self.assertFalse(Record.objects.filter(time_centiseconds=216).exists())
         best = Record.objects.filter(record_type='ARAB', event=self.e50).order_by('time_centiseconds').first()
         self.assertEqual(best.time_centiseconds, 2350)
+
+
+from datetime import date
+from championships.models import ProgramItem
+from records.auto import result_swim_date
+
+
+class ResultSwimDateTests(TestCase):
+    def setUp(self):
+        self.eg = Country.objects.create(name='Egypt', code='EGY', region='ARAB')
+        self.ev = Event.objects.create(name='200 M Freestyle', distance=200, stroke='Freestyle', is_relay=False)
+        self.champ = Championship.objects.create(name='Champs', date=date(2026, 11, 19), pool='LCM', country=self.eg)
+        self.sw = Swimmer.objects.create(name='A One', sex='M', nationality=self.eg, club='Club A')
+        self.result = Result.objects.create(swimmer=self.sw, championship=self.champ, event=self.ev,
+                                            round_type='Finals', category='', team='Club A', time_centiseconds=11000)
+
+    def test_uses_program_day(self):
+        # event scheduled on day 3 (Finals) -> 19 Nov + 2 days = 21 Nov
+        ProgramItem.objects.create(championship=self.champ, day=3, event=self.ev, gender='M', session='FINALS')
+        self.assertEqual(result_swim_date(self.result), date(2026, 11, 21))
+
+    def test_prefers_finals_day_over_heats(self):
+        ProgramItem.objects.create(championship=self.champ, day=2, event=self.ev, gender='M', session='HEATS')
+        ProgramItem.objects.create(championship=self.champ, day=3, event=self.ev, gender='M', session='FINALS')
+        self.assertEqual(result_swim_date(self.result), date(2026, 11, 21))
+
+    def test_falls_back_to_start_without_program(self):
+        self.assertEqual(result_swim_date(self.result), date(2026, 11, 19))
+
+    def test_mixed_gender_program_matches(self):
+        ProgramItem.objects.create(championship=self.champ, day=2, event=self.ev, gender='X', session='FINALS')
+        self.assertEqual(result_swim_date(self.result), date(2026, 11, 20))
+
+    def test_new_record_stores_swim_day(self):
+        ProgramItem.objects.create(championship=self.champ, day=4, event=self.ev, gender='M', session='FINALS')
+        check_and_update_records(self.result)
+        rec = Record.objects.filter(swimmer=self.sw, event=self.ev).first()
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec.result_date, date(2026, 11, 22))
+
+    def test_backfill_command_fixes_auto_not_manual(self):
+        from django.core.management import call_command
+        from io import StringIO
+        ProgramItem.objects.create(championship=self.champ, day=3, event=self.ev, gender='M', session='FINALS')
+        auto = Record.objects.create(swimmer=self.sw, event=self.ev, record_type='GCC', pool='LCM',
+                                     time_centiseconds=11000, result_date=date(2026, 11, 19),
+                                     result=self.result, source='AUTO')
+        manual = Record.objects.create(swimmer=self.sw, event=self.ev, record_type='ARAB', pool='LCM',
+                                       time_centiseconds=11000, result_date=date(2026, 11, 19),
+                                       result=self.result, source='MANUAL')
+        call_command('fix_record_dates', '--apply', stdout=StringIO())
+        auto.refresh_from_db(); manual.refresh_from_db()
+        self.assertEqual(auto.result_date, date(2026, 11, 21))   # corrected to the program day
+        self.assertEqual(manual.result_date, date(2026, 11, 19))  # manual untouched

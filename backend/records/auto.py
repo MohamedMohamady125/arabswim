@@ -4,6 +4,8 @@ When a result is created or imported, check if it beats the existing
 record for any applicable scope (NATIONAL, ARAB, GCC). If so, create
 or update the Record entry.
 """
+from datetime import timedelta
+
 from .models import Record
 
 
@@ -12,6 +14,33 @@ REGION_SCOPES = {
     'ARAB': ['NATIONAL', 'ARAB'],
     'GCC': ['NATIONAL', 'ARAB', 'GCC'],
 }
+
+
+def result_swim_date(result):
+    """The exact calendar day a result was swum.
+
+    A meet can span several days; the record must show the day of the swim,
+    not the meet's opening day. The day comes from the meet program
+    (``ProgramItem``): the day that event — for the swimmer's gender,
+    preferring the Finals session — is scheduled, mapped onto the meet's date
+    range (Day 1 = ``championship.date``). Falls back to the meet start date
+    when the program is absent or can't pin a single day.
+    """
+    champ = result.championship if result.championship_id else None
+    if not champ or not champ.date:
+        return None
+    base = champ.date
+    from championships.models import ProgramItem
+    items = ProgramItem.objects.filter(championship_id=champ.id, event_id=result.event_id)
+    sex = result.swimmer.sex if result.swimmer_id else ''
+    if sex in ('M', 'F'):
+        items = items.filter(gender__in=[sex, 'X'])
+    finals = items.filter(session='FINALS')
+    source = finals if finals.exists() else items
+    days = set(source.values_list('day', flat=True))
+    if len(days) == 1:
+        return base + timedelta(days=days.pop() - 1)
+    return base
 
 
 def check_and_update_records(result):
@@ -42,7 +71,7 @@ def check_and_update_records(result):
         pool = result.championship.pool if result.championship_id else 'LCM'
     event = result.event
     time_cs = result.time_centiseconds
-    meet_date = result.championship.date if result.championship_id else None
+    meet_date = result_swim_date(result)
     meet_name = result.championship.name if result.championship_id else ''
     location = result.championship.location if result.championship_id else ''
 

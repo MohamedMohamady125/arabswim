@@ -3714,6 +3714,27 @@ export default function MeetDetail() {
                   {editing ? 'Close editor' : 'Edit meet'}
                 </button>
                 <Link className="btn btn-secondary" to={`/import?championship=${id}`}>Import results</Link>
+                {/* Upload the whole program / start-list PDF; the parser splits
+                    it across the meet days. Sits next to Import results so it's
+                    found without opening the Program tab. */}
+                <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+                  Upload program
+                  <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={async (e) => {
+                    const f = e.target.files?.[0]; if (!f) return
+                    notify('Reading program…')
+                    try {
+                      const fd = new FormData(); fd.append('file', f)
+                      const res = await uploadBulletin(id, fd)
+                      const d = res.data || {}
+                      notify(d.items_detected
+                        ? `Program read: ${d.items_detected} events, ${d.program_items_created} added across day(s) ${(d.days || []).join(', ') || 1}. Open the Program tab to see it.`
+                        : 'No events could be read from this PDF — open the Program tab to add them by hand.')
+                    } catch (err) {
+                      notify(err?.response?.data?.error || 'Could not read that program PDF. Make sure it is the program / start-list.')
+                    }
+                    e.target.value = ''
+                  }} />
+                </label>
                 <button type="button" className={`btn ${meet.is_published ? 'btn-secondary' : 'btn-primary'}`}
                   style={{ fontSize: 12 }}
                   onClick={async () => {

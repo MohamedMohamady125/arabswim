@@ -930,7 +930,9 @@ def _cell_status(val):
 
 # marks that leave the swim's time standing: it is shown, but never ranks,
 # medals or sets a record
-_TIMED_MARKS = {'HC': 'HC', 'EXH': 'HC', 'HORS CONCOURS': 'HC', 'NC': 'HC', 'TLD': 'TLD'}
+# "NC" (non classé) keeps its own label — a timed non-classé swim shows "NC",
+# not "HC" — while still being unranked (is_hc) like hors-concours.
+_TIMED_MARKS = {'HC': 'HC', 'EXH': 'HC', 'HORS CONCOURS': 'HC', 'NC': 'NC', 'TLD': 'TLD'}
 _DQ_WITH_TIME = re.compile(r'^(DQ|DSQ|DISQ)')
 
 

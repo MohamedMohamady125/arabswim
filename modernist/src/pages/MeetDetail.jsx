@@ -1018,10 +1018,10 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
                 the column; the medal→flag gap stays identical on every meet
                 and every phone */}
             <div className="rank-box">
-              {r.is_hc && !r.time_centiseconds ? (
-                // no time: the reason (DNS / DQ / DNF) is in the Time column
-                '—'
-              ) : r.is_hc ? (
+              {r.is_hc ? (
+                // the file's own mark (HC / DNS / DQ / DNF / NC …) shows here
+                // too — never a blank rank — and the Time column still carries
+                // the reason for a no-time row
                 <StatusCode raw={r.hc_type || 'HC'} className="tag tag-neutral" />
               ) : medalOnRow ? (
                 <MedalIcon type={mRank === 1 ? 'GOLD' : mRank === 2 ? 'SILVER' : 'BRONZE'} size={18} style={{ display: 'block' }} />

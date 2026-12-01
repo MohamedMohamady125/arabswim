@@ -39,3 +39,21 @@ class WorldAquaticsStartListTests(TestCase):
         # the 6-day meet must not collapse onto day 1
         self.assertGreaterEqual(len(days), 5)
         self.assertEqual(max(days), 6)
+
+
+class ExcelRowStatusTests(TestCase):
+    """The rank cell must carry the file's own mark (HC / NC / DNS / DQ …)."""
+    def _rs(self, has_time, time_cell, rank_cell, status_cell):
+        from importer.parsers.detector import _row_status
+        return _row_status(has_time, time_cell, rank_cell, status_cell)
+
+    def test_nc_with_time_keeps_nc_label(self):
+        # "N.C." (non classé) with a real time keeps "NC" — not relabelled "HC"
+        self.assertEqual(self._rs(True, '27.10', 'N.C.', None), 'NC')
+
+    def test_hc_with_time_is_hc(self):
+        self.assertEqual(self._rs(True, '25.37', 'H.C.', None), 'HC')
+
+    def test_no_time_status_words_from_file(self):
+        self.assertEqual(self._rs(False, None, None, 'Disqual.'), 'Disqual.')
+        self.assertEqual(self._rs(False, None, None, 'Frf n.d.'), 'Frf n.d.')

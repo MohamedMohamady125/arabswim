@@ -11,6 +11,14 @@ from .serializers import (
 )
 
 
+def _site_today():
+    """Today on the site clock — the earliest timezone on Earth (UTC+14) — so
+    'today' / live is the same for every visitor and a meet day turns current
+    as soon as it is that date anywhere on Earth."""
+    from datetime import datetime, timezone as _tz, timedelta as _td
+    return (datetime.now(_tz.utc) + _td(hours=14)).date()
+
+
 class ClassificationCategoryViewSet(viewsets.ModelViewSet):
     queryset = ClassificationCategory.objects.all()
     serializer_class = ClassificationCategorySerializer
@@ -199,7 +207,7 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         for s in sessions:
             by_day.setdefault(s.day, []).append(s)
         n_days = max(n_days, max(by_day, default=1))
-        today = _date.today()
+        today = _site_today()
         days = [{
             'day': d,
             'date': str(champ.date + timedelta(days=d - 1)),
@@ -347,7 +355,7 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         """Public: meets currently happening (by date range or is_live flag)."""
         from django.db.models import Count, Q, F
         from datetime import date as _date
-        today = _date.today()
+        today = _site_today()
         qs = self.get_queryset().filter(
             Q(is_live=True) | Q(live_closed=False) & (Q(date__lte=today, end_date__gte=today) | Q(date=today, end_date__isnull=True)),
         ).filter(
@@ -451,7 +459,7 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             qs = qs.filter(sub_classification_id=sub_classification)
         if self.request.query_params.get('upcoming'):
             from datetime import date as _date
-            qs = qs.filter(date__gte=_date.today())
+            qs = qs.filter(date__gte=_site_today())
         # annotate() adds GROUP BY, which makes Django drop Meta.ordering —
         # restore newest-first explicitly so unpaginated/default calls stay stable
         return qs.order_by('-date')

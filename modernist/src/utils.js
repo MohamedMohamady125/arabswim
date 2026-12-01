@@ -147,7 +147,7 @@ export function mediaUrl(path) {
 // /img/<width>/<path> (core/images.py): resized, rotated upright, WebP when
 // supported, cached. Anything that is not one of our own uploads is returned
 // unchanged. `width` is the slot's CSS width; the server rounds it up.
-export function imgUrl(path, width, { trim = false } = {}) {
+export function imgUrl(path, width, { trim = false, circle = false } = {}) {
   const url = mediaUrl(path)
   if (!url || !width) return url
   const i = url.indexOf('/media/')
@@ -157,7 +157,7 @@ export function imgUrl(path, width, { trim = false } = {}) {
   } catch {
     return url
   }
-  return `${url.slice(0, i)}/img/${Math.max(1, Math.round(width))}/${url.slice(i + 7)}${trim ? '?trim=1' : ''}`
+  return `${url.slice(0, i)}/img/${Math.max(1, Math.round(width))}/${url.slice(i + 7)}${circle ? '?fit=circle' : trim ? '?trim=1' : ''}`
 }
 
 export function flagAlpha2(code) {
@@ -265,3 +265,23 @@ export const poolLabel = (pool) => {
 
 // "655 pts" — the one way a points score is written.
 export const formatPoints = (n) => (n || n === 0 ? `${formatNumber(Math.round(n))} pts` : '—')
+
+// The site clock runs on the earliest timezone on Earth (UTC+14), so "today",
+// live status and countdowns are identical for every visitor regardless of
+// their device, and a meet day becomes "today" as soon as it is that date
+// anywhere on Earth. Date.now() is a global instant, so only the derived
+// calendar date needs shifting.
+export const SITE_TZ_OFFSET_MIN = 14 * 60
+function siteWallDate() {
+  return new Date(Date.now() + SITE_TZ_OFFSET_MIN * 60000)
+}
+// "Today" on the site clock as a local-midnight Date — comparable with dates
+// parsed from 'YYYY-MM-DD' at local midnight.
+export function siteToday() {
+  const w = siteWallDate()
+  return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate())
+}
+// "Today" on the site clock as 'YYYY-MM-DD'.
+export function siteTodayISO() {
+  return siteWallDate().toISOString().slice(0, 10)
+}

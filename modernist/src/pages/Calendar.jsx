@@ -14,7 +14,7 @@ import MeetProgramEditor from '../components/MeetProgramEditor'
 import { PageHead, Loading, Empty, Seg, SectHead, FilterBar, ShowMore } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { CropUpload } from '../components/ImageCropper'
-import { formatDate, formatDateRange, mediaUrl, MONTHS_FULL } from '../utils'
+import { formatDate, formatDateRange, mediaUrl, MONTHS_FULL, siteToday } from '../utils'
 import Pic from '../components/Pic'
 
 const MONTH_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
@@ -40,8 +40,7 @@ const placeOf = (c) => [c.location, c.country_detail?.name].filter(Boolean).join
 // "Upcoming" before it starts, nothing once it is over.
 function statusOf(d, endDate) {
   if (!d) return null
-  const t = new Date()
-  t.setHours(0, 0, 0, 0)
+  const t = siteToday()
   const end = parseMeetDate(endDate) || d
   // a row under the "Upcoming" heading does not repeat the word
   if (d > t) return null
@@ -363,7 +362,7 @@ function BirthdaysTab() {
 
   useEffect(() => {
     let alive = true
-    const now = new Date()
+    const now = siteToday()
     const cur = now.getMonth() + 1
     const nxt = (cur % 12) + 1
     Promise.all([
@@ -380,7 +379,7 @@ function BirthdaysTab() {
 
   if (loading) return <Loading label="Loading birthdays" />
 
-  const now = new Date()
+  const now = siteToday()
   const curMonth = now.getMonth() + 1
   const today = thisMonth.filter((s) => s.day === now.getDate())
   // next 7 days, possibly spanning into next month

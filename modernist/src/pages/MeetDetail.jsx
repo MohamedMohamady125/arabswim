@@ -20,7 +20,7 @@ import AthleteMeetCard from '../components/meets/AthleteMeetCard'
 import { Loading, notify, Empty, Seg, MedalIcon, BackLink, ShowMore } from '../components/ui'
 import MedalStandings from '../components/MedalStandings'
 import { useAuth } from '../context/AuthContext'
-import { nameTie, formatDate, formatDateRange, formatNumber, mediaUrl, parseTime, POOL_TYPES, nameInitials, normCategory, byAgeCategory, displayCategory, poolLabel, formatPoints } from '../utils'
+import { nameTie, formatDate, formatDateRange, formatNumber, mediaUrl, parseTime, POOL_TYPES, nameInitials, normCategory, byAgeCategory, displayCategory, poolLabel, formatPoints, siteToday } from '../utils'
 import { splitTimeToCs, csToSplitTime } from '../components/swimmer/SplitsBreakdown'
 import Pic from '../components/Pic'
 
@@ -3016,8 +3016,7 @@ function LiveDayView({ meetId, meet, events, isNational, isAdmin }) {
 
   const start = new Date(meet.date + 'T00:00:00')
   const end = new Date((meet.end_date || meet.date) + 'T00:00:00')
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = siteToday()
   const nDays = Math.max(1, Math.round((end - start) / 86400000) + 1)
   const days = Array.from({ length: nDays }, (_, i) => {
     const d = new Date(start)
@@ -3669,8 +3668,7 @@ export default function MeetDetail() {
   // Live mode: meet is currently happening (today is within date range)
   const meetStart = meet.date ? new Date(meet.date + 'T00:00:00') : null
   const meetEnd = meet.end_date ? new Date(meet.end_date + 'T00:00:00') : meetStart
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = siteToday()
   const isLiveMode = meet.is_live || (!meet.live_closed && meetStart && meetEnd && today >= meetStart && today <= new Date(meetEnd.getTime() + 86400000))
   // Meet is finished: last day has passed
   const isFinished = meetEnd && today > new Date(meetEnd.getTime() + 86400000)

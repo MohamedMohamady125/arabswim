@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Modal, Empty, Loading } from './ui'
+import { siteTodayISO } from '../utils'
 import {
   getTrainingSessions, createTrainingSession,
   updateTrainingSession, deleteTrainingSession,
@@ -194,7 +195,7 @@ export default function TrainingCalendar({ teamId, academyId, zoneId, canEdit })
   for (let i = 0; i < lead; i++) cells.push(null)
   for (let d = 1; d <= daysInMonth; d++) cells.push(d)
   while (cells.length % 7) cells.push(null)
-  const todayISO = new Date().toISOString().slice(0, 10)
+  const todayISO = siteTodayISO()
   const iso = (d) => `${month.getFullYear()}-${pad(month.getMonth() + 1)}-${pad(d)}`
 
   const monthLabel = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })

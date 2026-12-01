@@ -17,9 +17,12 @@ STALE_AFTER = timedelta(hours=24)
 
 
 def _upcoming_qs():
+    # Site clock = earliest timezone on Earth (UTC+14): a meet on today's date
+    # anywhere stays "upcoming" rather than dropping off at the server's midnight.
+    site_today = (timezone.now() + timedelta(hours=14)).date()
     return (
         Championship.objects
-        .filter(date__gte=date.today(),
+        .filter(date__gte=site_today,
                 classification__name__in=PREDICTABLE_CLASSIFICATIONS)
         .select_related('classification', 'country')
         .order_by('date')

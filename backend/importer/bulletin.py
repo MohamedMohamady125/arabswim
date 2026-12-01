@@ -32,6 +32,13 @@ WEEKDAY_DATE = re.compile(
 # generation timestamp) on every page that would otherwise pin every event
 # to day 1.
 NUMERIC_DATE = re.compile(r'(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})')
+# World Aquatics "Start List by Session" day headers: "1 DEC 2026 - 10:00".
+# Anchored to the line start so a swimmer's birth date mid-row (e.g.
+# "... HKG 28 JAN 2012 4:11.85") is never mistaken for a day delimiter, and
+# so the full-month meet-range header ("1 - 6 December 2026") does not match.
+ABBR_DATE_HEADER = re.compile(
+    r'^(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{4})\b',
+    re.IGNORECASE)
 # Event order index printed after the title, e.g. "... Messieurs (7)".
 ORDER_PATTERN = re.compile(r'\((\d{1,2})\)\s*$')
 
@@ -210,6 +217,9 @@ def parse_bulletin(file_path, meet_start_date=None):
     # dates so the meet-range/timestamp header repeated on every page can't
     # reset every event back to day 1.
     has_weekday = any(WEEKDAY_DATE.search(l) for l in lines)
+    # Abbreviated date headers ("1 DEC 2026") are authoritative day delimiters
+    # too — used by World Aquatics start lists that carry no weekday headers.
+    has_abbr = any(ABBR_DATE_HEADER.match(l.strip()) for l in lines)
 
     for line in lines:
         line = line.strip()
@@ -241,8 +251,23 @@ def parse_bulletin(file_path, meet_start_date=None):
             if tod:
                 current_time_of_day = tod
             continue
-        # Bare numeric date — only when no weekday headers anchor the days.
-        elif not has_weekday:
+        # Abbreviated "1 DEC 2026" header = authoritative day marker.
+        am = ABBR_DATE_HEADER.match(line)
+        if am:
+            d = _parse_date_to_iso(am, meet_start_date)
+            if d and meet_start_date:
+                day_num = (d - meet_start_date).days + 1
+                if 1 <= day_num <= 30:
+                    current_day = day_num
+                    current_date = d
+            elif d:
+                current_date = d
+            tod = _detect_time_of_day(line)
+            if tod:
+                current_time_of_day = tod
+            continue
+        # Bare numeric date — only when no weekday/abbr headers anchor the days.
+        elif not has_weekday and not has_abbr:
             nm = NUMERIC_DATE.search(line)
             if nm:
                 d = _parse_date_to_iso(nm, meet_start_date)

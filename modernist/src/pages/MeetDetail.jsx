@@ -194,7 +194,7 @@ function ClubLogo({ logo, name, size = 26 }) {
   }
   if (logo && !failed) {
     return (
-      <Pic kind="logo" w={96} src={logo} width={size} height={size}
+      <Pic kind="logo" round w={96} src={logo} width={size} height={size}
         onError={() => setFailed(true)}
         style={{ ...base, background: '#fff' }} />
     )
@@ -1147,11 +1147,52 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
         </div>
       )}
 
-      {/* filters row — every control carries a label and sits on one baseline
-          at one height (Similarity); admin actions stay apart on the right */}
-      <div className="am-resfilters">
-        {/* Gender comes first: it decides which events the next menu lists.
-            Occam: with a single gender in the meet the switch is not shown. */}
+      {/* results bar — the event is what people change most, so it leads as a
+          title with previous / next beside it (Fitts). Everything that narrows
+          that event sits on one line under it, in one shaded band (Common
+          Region), each choice visible and one tap away instead of inside a
+          menu (Hick's Law). */}
+      <div className="am-resbar">
+        {(() => {
+          const idx = filteredEvents.findIndex((e) => `${e.event_id}|${e.gender}` === eventKey)
+          const name = (ev) => (ev.display_name || ev.event_name || '').replace(/\s*[—–-]\s*(Men|Women|Mixed)\s*$/i, '')
+          const prev = idx > 0 ? filteredEvents[idx - 1] : null
+          const next = idx >= 0 ? filteredEvents[idx + 1] : null
+          const step = (ev) => ev && setEventKey(`${ev.event_id}|${ev.gender}`)
+          return (
+            <div className="am-resbar-event">
+              <button type="button" className="am-resbar-step" disabled={!prev} onClick={() => step(prev)}
+                aria-label={prev ? `Previous event: ${name(prev)}` : 'No previous event'}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <div className="am-resbar-pick">
+                <label className="sr-only" htmlFor="meet-f19">{discipline === 'OW' ? 'Open water event' : 'Event'}</label>
+                <select id="meet-f19" className="am-resbar-select" value={eventKey} onChange={(e) => setEventKey(e.target.value)}>
+            {/* Chunking: a long event list is grouped by stroke */}
+            {(() => {
+              const opt = (ev) => (
+                <option key={`${ev.event_id}|${ev.gender}`} value={`${ev.event_id}|${ev.gender}`}>
+                  {(ev.display_name || ev.event_name || '').replace(/\s*[—–-]\s*(Men|Women|Mixed)\s*$/i, '')}
+                </option>
+              )
+              const strokes = [...new Set(filteredEvents.map((ev) => ev.stroke || 'Other'))]
+              if (filteredEvents.length <= 9 || strokes.length < 2) return filteredEvents.map(opt)
+              return strokes.map((st) => (
+                <optgroup key={st} label={st}>
+                  {filteredEvents.filter((ev) => (ev.stroke || 'Other') === st).map(opt)}
+                </optgroup>
+              ))
+            })()}
+                </select>
+              </div>
+              <button type="button" className="am-resbar-step" disabled={!next} onClick={() => step(next)}
+                aria-label={next ? `Next event: ${name(next)}` : 'No next event'}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          )
+        })()}
+        <div className="am-resbar-opts">
         {(() => {
           const genderOptions = (() => {
             const has = (g) => events.some((e) => e.gender === g && (discipline === 'OW') === (e.stroke === 'Open Water'))
@@ -1172,8 +1213,7 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
           })()
           if (genderOptions.length < 2) return null
           return (
-        <div className="field am-resfilters-gender">
-        <label id="meet-f18-label">Gender</label>
+        <div className="am-resbar-seg" role="group" aria-label="Gender">
         <Seg
           options={genderOptions}
           value={isAllMode ? `${genderFilter}_${ageView === 'boys' ? (genderFilter === 'M' ? 'BOYS' : 'GIRLS') : (genderFilter === 'M' ? 'MEN' : genderFilter === 'F' ? 'WOMEN' : '')}` : genderFilter}
@@ -1188,54 +1228,49 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
         </div>
           )
         })()}
-        <div className="field am-resfilters-event">
-          <label htmlFor="meet-f19">{discipline === 'OW' ? 'Open water event' : 'Event'}</label>
-          <select id="meet-f19" className="select" value={eventKey} onChange={(e) => setEventKey(e.target.value)}>
-            {/* Chunking: a long event list is grouped by stroke */}
-            {(() => {
-              const opt = (ev) => (
-                <option key={`${ev.event_id}|${ev.gender}`} value={`${ev.event_id}|${ev.gender}`}>
-                  {(ev.display_name || ev.event_name || '').replace(/\s*[—–-]\s*(Men|Women|Mixed)\s*$/i, '')}
-                </option>
-              )
-              const strokes = [...new Set(filteredEvents.map((ev) => ev.stroke || 'Other'))]
-              if (filteredEvents.length <= 9 || strokes.length < 2) return filteredEvents.map(opt)
-              return strokes.map((st) => (
-                <optgroup key={st} label={st}>
-                  {filteredEvents.filter((ev) => (ev.stroke || 'Other') === st).map(opt)}
-                </optgroup>
-              ))
-            })()}
-          </select>
-        </div>
-        {hasCategories && (
-          <div className="field am-resfilters-cat">
-            <label htmlFor="meet-f20">Category</label>
-            <select id="meet-f20"
-              className="select"
-              value={selectedCategory}
-              onChange={(e) => { setSelectedCategory(e.target.value); setExpandedRow(null) }}
-            >
-              <option value="ALL">All categories</option>
-              {hasOpenPodium && <option value="OPEN">{openLabel}</option>}
-              {categories.filter((c) => {
-                if (!c) return false
-                if (!isAllMode || !categoryGenderMap) return true
-                const mapped = categoryGenderMap[c]
-                if (ageView === 'boys') return mapped === 'boys'
-                return mapped !== 'boys'
-              }).map((c) => (
-                <option key={c} value={c}>{displayCategory(c)}</option>
-              ))}
-              {/* The uncategorized (blank) group in a meet that otherwise has
-                  age groups is the open/senior (18+) category — offer it so it
-                  isn't hidden, making 15-17 look like the oldest group. */}
-              {categories.includes('') && <option value="">Open</option>}
-            </select>
+        {rounds.length > 1 && (
+          <div className="am-resbar-seg" role="group" aria-label="Round">
+            <Seg
+              options={rounds.map((r) => ({ value: r, label: roundLabel(r, rounds) }))}
+              value={selectedRound}
+              onChange={(r) => { setSelectedRound(r); setExpandedRow(null) }}
+            />
           </div>
         )}
+        {hasCategories && (() => {
+          const cats = [{ value: 'ALL', label: 'All ages' }]
+          if (hasOpenPodium) cats.push({ value: 'OPEN', label: openLabel })
+          categories.forEach((c) => {
+            if (!c) return
+            if (isAllMode && categoryGenderMap) {
+              const mapped = categoryGenderMap[c]
+              if (ageView === 'boys' ? mapped !== 'boys' : mapped === 'boys') return
+            }
+            cats.push({ value: c, label: displayCategory(c) })
+          })
+          // The uncategorized (blank) group in a meet that otherwise has age
+          // groups is the open / senior category — offered so it isn't hidden.
+          if (categories.includes('')) cats.push({ value: '', label: 'Open' })
+          // youngest first; a group with no age in its name keeps its place after them
+          const ageOf = (v) => { const n = String(v).match(/\d+/); return n ? Number(n[0]) + (/over|\+|above/i.test(v) ? 0.5 : 0) : 999 }
+          const head = cats.filter((c) => c.value === 'ALL' || c.value === 'OPEN')
+          const rest = cats.filter((c) => c.value !== 'ALL' && c.value !== 'OPEN').sort((a, b) => ageOf(a.value) - ageOf(b.value))
+          cats.splice(0, cats.length, ...head, ...rest)
+          return (
+            <div className="am-resbar-cats" role="group" aria-label="Age category">
+              {cats.map((c) => (
+                <button key={c.value || 'open'} type="button"
+                  className={`am-resbar-chip${selectedCategory === c.value ? ' on' : ''}`}
+                  aria-pressed={selectedCategory === c.value}
+                  onClick={() => { setSelectedCategory(c.value); setExpandedRow(null) }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )
+        })()}
         {isAdmin && (
-          <div className="am-resfilters-admin">
+          <div className="am-resbar-admin">
             <button
               className={`btn ${editMode ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => { setEditMode((m) => !m); setEditingRow(null) }}
@@ -1248,6 +1283,7 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
             )}
           </div>
         )}
+        </div>
       </div>
 
       {isAdmin && showAddResult && (
@@ -1275,17 +1311,6 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
           onClose={() => setEditingRow(null)}
           onSaved={() => { setEditingRow(null); loadResults(); if (onDataChanged) onDataChanged() }}
         />
-      )}
-
-      {/* round filter */}
-      {rounds.length > 1 && (
-        <div className="am-res-rounds" style={{ marginBottom: 16, overflowX: 'auto' }}>
-          <Seg
-            options={rounds.map((r) => ({ value: r, label: roundLabel(r, rounds) }))}
-            value={selectedRound}
-            onChange={(r) => { setSelectedRound(r); setExpandedRow(null) }}
-          />
-        </div>
       )}
 
       {loading && <Loading label="Loading results" />}
@@ -2314,16 +2339,19 @@ const programGender = (it) => {
   if (w) return { boy: 'Boys', girl: 'Girls', men: 'Men', women: 'Women', mixed: 'Mixed' }[w.toLowerCase()]
   return PROGRAM_GENDER[it.gender]
 }
-const programAge = (cat) => {
+const programAge = (cat, ageGroup) => {
   const age = displayCategory(cat || '').replace(/\b(boys?|girls?|men|women|mixed)(?:['‘’]s|s['‘’])?\b/gi, '').replace(/\s+/g, ' ').trim()
-  return age || 'Open'
+  return age || (ageGroup ? 'All ages' : 'Open')
 }
 
-function ProgramTab({ meetId, isAdmin, resultEvents }) {
+function ProgramTab({ meetId, isAdmin, resultEvents, ageGroup = false }) {
   const [, setSearchParams] = useSearchParams()
   const [days, setDays] = useState(null)
   const [failed, setFailed] = useState(false)
   const [dayIdx, setDayIdx] = useState(0)
+  const [upMsg, setUpMsg] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const pdfRef = React.useRef(null)
 
   const load = () => {
     setFailed(false)
@@ -2332,6 +2360,27 @@ function ProgramTab({ meetId, isAdmin, resultEvents }) {
       .catch(() => { setDays([]); setFailed(true) })
   }
   useEffect(load, [meetId])
+
+  // Upload a whole program / start-list PDF; the parser splits it across the
+  // meet's days on its own. (Per-day uploads live in the editor below.)
+  const uploadProgramPdf = async (file) => {
+    if (!file) return
+    setUploading(true); setUpMsg('')
+    try {
+      const fd = new FormData(); fd.append('file', file)
+      const res = await uploadBulletin(meetId, fd)
+      const d = res.data || {}
+      setUpMsg(!d.items_detected
+        ? 'No events could be read from this PDF. Open the editor below to add them by hand.'
+        : `Read ${d.items_detected} events — ${d.program_items_created} added across day(s) ${(d.days || []).join(', ') || 1}.`)
+      load()
+    } catch (err) {
+      setUpMsg(err?.response?.data?.error || 'That file could not be read as a program. Make sure it is the program / start-list PDF.')
+    } finally {
+      setUploading(false)
+      if (pdfRef.current) pdfRef.current.value = ''
+    }
+  }
 
   if (days === null) return <Loading label="Loading program" />
   if (failed) return <LoadFailed what="The program" onRetry={() => { setDays(null); load() }} />
@@ -2369,6 +2418,21 @@ function ProgramTab({ meetId, isAdmin, resultEvents }) {
   const dayDone = day ? day.items.filter(hasResults).length : 0
   return (
     <div className="pad-lg">
+      {/* Von Restorff: one obvious way to bring in the whole program as a PDF,
+          right where the program lives (separate from the results importer). */}
+      {isAdmin && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+          <label className="btn btn-primary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {uploading ? 'Reading program…' : 'Upload program PDF'}
+            <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="sr-only" disabled={uploading}
+              onChange={(e) => uploadProgramPdf(e.target.files?.[0])} />
+          </label>
+          <span style={{ fontSize: 12, color: 'var(--color-neutral-700)' }}>
+            Reads the full program / start-list and splits it across the meet days. One PDF at a time.
+          </span>
+          {upMsg && <span role="status" style={{ fontSize: 12, color: 'var(--asw-fast)', flexBasis: '100%' }}>{upMsg}</span>}
+        </div>
+      )}
       {hasItems ? (
         <div className="pg" style={{ marginBottom: isAdmin ? 26 : 0 }}>
           {days.length > 1 && (
@@ -2419,7 +2483,7 @@ function ProgramTab({ meetId, isAdmin, resultEvents }) {
                         <span className="pg-ev">
                           {it.event_name}
                         </span>
-                        <span className="pg-cat">{programAge(it.age_category)}</span>
+                        <span className="pg-cat">{programAge(it.age_category, ageGroup)}</span>
                         <span className={`pg-g pg-g-${it.gender}`}>{programGender(it)}</span>
                         <span className="pg-st">{linked ? <>Results <span aria-hidden="true">›</span></> : <span className="pg-st-0">Scheduled</span>}</span>
                       </div>
@@ -3357,7 +3421,7 @@ function EventRow({ meetId, programItem: p, isNational, isAdmin, meet, compact, 
           transition: 'background 0.1s', flexWrap: 'wrap',
         }}>
         <span style={{ fontFamily: 'var(--font-heading)', fontWeight: grouped ? 700 : 800, fontSize: compact ? 13 : 14, flex: 1, minWidth: 0 }}>
-          {grouped ? (displayCategory(p.age_category) || 'Open') : p.event_name}
+          {grouped ? (displayCategory(p.age_category) || (meet?.meet_category === 'AGE_GROUP' ? 'All ages' : 'Open')) : p.event_name}
         </span>
         {roundBadge && (
           <span style={{
@@ -3371,7 +3435,7 @@ function EventRow({ meetId, programItem: p, isNational, isAdmin, meet, compact, 
             fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 0,
             background: 'var(--color-accent-100)', color: 'var(--color-accent)',
             whiteSpace: 'nowrap', flex: 'none',
-          }}>{displayCategory(p.age_category) || 'Open'}</span>
+          }}>{displayCategory(p.age_category) || (meet?.meet_category === 'AGE_GROUP' ? 'All ages' : 'Open')}</span>
         )}
         <span style={{ fontWeight: 800, fontSize: 11, color: 'var(--color-accent)', flex: 'none', width: 14, textAlign: 'center' }}>{open ? '▲' : '▼'}</span>
       </div>
@@ -3783,7 +3847,7 @@ export default function MeetDetail() {
               genderDisplayMode={meet.gender_display || ''} categoryGenderMap={meet.category_gender_map || {}}
               classificationName={meet.classification_name} onDataChanged={refreshStats} />
           )}
-          {tab === 'program' && <ProgramTab meetId={id} isAdmin={isAdmin} resultEvents={events} />}
+          {tab === 'program' && <ProgramTab meetId={id} isAdmin={isAdmin} resultEvents={events} ageGroup={meet?.meet_category === 'AGE_GROUP'} />}
           {tab === 'medals' && <MedalsTab meetId={id} isNational={isNational} />}
           {tab === 'records' && <RecordsBrokenTab meetId={id} />}
           {tab === 'pbs' && <PersonalBestsTab stats={stats} onRetry={refreshStats} />}

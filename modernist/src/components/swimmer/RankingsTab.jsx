@@ -186,7 +186,7 @@ export default function RankingsTab({ swimmerId, swimmer }) {
                   </span>
                   {sel.total ? (
                     <span className="asw-num" style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>
-                      of {sel.total} {scopeLabel[scope]}
+                      of {sel.total}
                     </span>
                   ) : null}
                 </div>

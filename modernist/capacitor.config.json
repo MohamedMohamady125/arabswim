@@ -1,0 +1,23 @@
+{
+  "appId": "app.arabswim.mobile",
+  "appName": "ArabSwim",
+  "webDir": "dist",
+  "backgroundColor": "#102e56",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": false,
+      "backgroundColor": "#102e56",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#102e56",
+      "overlaysWebView": false
+    },
+    "Keyboard": {
+      "resize": "native"
+    }
+  }
+}

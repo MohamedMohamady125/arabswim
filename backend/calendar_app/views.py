@@ -13,6 +13,12 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        from core.permissions import is_admin
+        from django.db.models import Q
+        # A calendar event linked to an unpublished meet must not be public.
+        # Pure calendar events (no championship) are always fine.
+        if not is_admin(self.request.user):
+            qs = qs.filter(Q(championship__isnull=True) | Q(championship__is_published=True))
         month = self.request.query_params.get('month')
         year = self.request.query_params.get('year')
         if month and year:

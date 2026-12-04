@@ -81,10 +81,13 @@ class CanManageOwnAcademy(BasePermission):
             return True
         if is_admin(request.user):
             return True
-        # academy accounts may edit (object perm narrows to their own)
-        return bool(request.user and request.user.is_authenticated
-                    and request.user.role == 'ACADEMY'
-                    and request.method != 'POST')
+        if not (request.user and request.user.is_authenticated
+                and request.user.role == 'ACADEMY'):
+            return False
+        # An academy account may edit its own page and upload a logo (the
+        # upload-logo action is a POST), but must NOT create or delete
+        # academies — those stay admin-only.
+        return getattr(view, 'action', None) not in ('create', 'destroy')
 
     def has_object_permission(self, request, view, obj):
         if request.method in SAFE_METHODS:
@@ -92,7 +95,8 @@ class CanManageOwnAcademy(BasePermission):
         if is_admin(request.user):
             return True
         return (getattr(request.user, 'role', None) == 'ACADEMY'
-                and request.user.academy_id == obj.id)
+                and request.user.academy_id == obj.id
+                and getattr(view, 'action', None) != 'destroy')
 
 
 class CanManageOwnFederation(BasePermission):

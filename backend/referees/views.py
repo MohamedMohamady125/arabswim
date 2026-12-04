@@ -16,6 +16,10 @@ class RefereeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        from core.permissions import is_admin
+        # A deactivated referee must not stay publicly listed.
+        if not is_admin(self.request.user):
+            qs = qs.filter(is_active=True)
         country = self.request.query_params.get('country')
         level = self.request.query_params.get('level')
         available = self.request.query_params.get('is_available')

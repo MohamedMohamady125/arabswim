@@ -32,9 +32,13 @@ class ArticleViewSet(viewsets.ModelViewSet):
         # drafts of the team they manage (so they can keep editing them).
         from core.permissions import is_admin
         from django.db.models import Q
+        from championships.views import _site_today
         user = self.request.user
         if not is_admin(user):
-            visible = Q(status='PUBLISHED')
+            # A future-dated (scheduled) article must not be public before its
+            # date. published_at is set on first publish, so null means "now".
+            visible = Q(status='PUBLISHED') & (
+                Q(published_at__isnull=True) | Q(published_at__lte=_site_today()))
             if user and user.is_authenticated:
                 if getattr(user, 'role', None) == 'CLUB' and getattr(user, 'team_id', None):
                     visible |= Q(team_id=user.team_id)

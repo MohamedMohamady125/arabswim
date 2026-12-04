@@ -54,3 +54,12 @@ class ListingImageViewSet(viewsets.ModelViewSet):
     serializer_class = ListingImageSerializer
     pagination_class = None
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        from core.permissions import is_admin
+        # ListingViewSet hides PENDING/REJECTED listings; the images endpoint
+        # must do the same, or it leaks their image URLs and listing ids.
+        if not is_admin(self.request.user):
+            qs = qs.filter(listing__status='APPROVED')
+        return qs

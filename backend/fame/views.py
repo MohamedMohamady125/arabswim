@@ -95,8 +95,8 @@ class AwardPollViewSet(viewsets.ModelViewSet):
         poll = self.get_object()
         _, ranked, total = _standings(poll)
         chosen = request.data.get('nominee')
-        if chosen:
-            nominee = poll.nominees.filter(pk=chosen).first()
+        if chosen is not None and str(chosen).isdigit():
+            nominee = poll.nominees.filter(pk=int(chosen)).first()
         else:
             nominee = poll.nominees.filter(pk=ranked[0]['id']).first() if ranked and total else None
         if nominee is None:
@@ -204,7 +204,9 @@ class VoteView(APIView):
             return Response({'error': 'Your browser blocked the vote. Open the link in your normal browser and try again.'}, status=400)
         if not poll.is_open:
             return Response({'error': 'This vote is closed.', 'poll': _public_poll(poll, voter)}, status=409)
-        nominee = poll.nominees.filter(pk=request.data.get('nominee')).first()
+        raw_nominee = request.data.get('nominee')
+        nominee = (poll.nominees.filter(pk=int(raw_nominee)).first()
+                   if raw_nominee is not None and str(raw_nominee).isdigit() else None)
         if nominee is None:
             return Response({'error': 'Choose one of the nominees.'}, status=400)
         network = voting.network_key(request)

@@ -35,7 +35,8 @@ def client_address(request):
 
 
 def voter_key(device_id):
-    device_id = (device_id or '').strip()
+    # Coerce: a JSON number/list for "voter" must not crash on .strip().
+    device_id = str(device_id or '').strip()
     # a real id is a long random string; anything else is not accepted
     if not (16 <= len(device_id) <= 80):
         return None

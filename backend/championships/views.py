@@ -742,13 +742,14 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             # stored birth data (exact DOB when known, else birth year)
             age = None
             if championship.date and not event.is_relay:
+                # Calendar-year age (site-wide standard): competition_year minus
+                # birth year. Was exact-birthday here but calendar-year in the
+                # importer/records, so the same swim landed in different age
+                # categories depending on how it was entered.
                 dob = getattr(swimmer, 'date_of_birth', None)
-                by = birth_year or getattr(swimmer, 'birth_year', None) or 0
-                if dob:
-                    age = championship.date.year - dob.year - (
-                        (championship.date.month, championship.date.day) <
-                        (dob.month, dob.day))
-                elif by:
+                by = (birth_year or getattr(swimmer, 'birth_year', None)
+                      or (dob.year if dob else 0))
+                if by:
                     age = championship.date.year - by
 
             existing = Result.objects.filter(
@@ -761,6 +762,9 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
                     existing.fina_points = fina or existing.fina_points
                     if team:
                         existing.team = team
+                    # Admin manual entry: lock it so a later re-import of the
+                    # same meet can't overwrite this hand-entered time.
+                    existing.manually_edited = True
                     existing.save()
                     updated += 1
                 else:
@@ -782,6 +786,7 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
                 age_at_competition=age,
                 original_rank=rank,
                 is_manual=True,
+                manually_edited=True,
             )
             created += 1
             # Auto-detect records

@@ -112,23 +112,27 @@ class SwimmerViewSet(viewsets.ModelViewSet):
             from championships.models import Result
             from championships.models import Championship
             from medals.utils import recompute_medals
-            # Update all results that still have the old nationality
+            # Update all results that still have the old nationality. A result
+            # whose nationality was set by hand (manually_edited) is the admin's
+            # word and must never be overwritten (STRICT manual-wins rule).
             Result.objects.filter(
-                swimmer=swimmer, nationality_id=old_nationality_id
+                swimmer=swimmer, nationality_id=old_nationality_id, manually_edited=False
             ).update(nationality_id=swimmer.nationality_id)
             # Also restamp if there are nationality change records
             if swimmer.nationality_changes.exists():
                 from .models import restamp_result_nationalities
                 restamp_result_nationalities(swimmer)
-            # Update all medals
+            # Update auto medals only. Hand-entered medals (result__isnull=True)
+            # carry the admin's chosen nationality and must not be rewritten.
             from medals.models import Medal
             Medal.objects.filter(
-                swimmer=swimmer, nationality_id=old_nationality_id
+                swimmer=swimmer, nationality_id=old_nationality_id, result__isnull=False
             ).update(nationality_id=swimmer.nationality_id)
-            # Update all records
+            # Update AUTO records only. Hand-entered (MANUAL/IMPORT) records keep
+            # the country the admin typed — never move their book automatically.
             from records.models import Record
             Record.objects.filter(
-                swimmer=swimmer, country_id=old_nationality_id
+                swimmer=swimmer, country_id=old_nationality_id, source='AUTO'
             ).update(country_id=swimmer.nationality_id)
             # Recompute medals for affected championships
             champ_ids = set(Result.objects.filter(swimmer=swimmer).values_list('championship_id', flat=True))
@@ -1998,11 +2002,16 @@ class NameMatchApplyView(APIView):
                 from medals.models import Medal
                 from records.models import Record
                 from medals.utils import recompute_medals
-                Result.objects.filter(swimmer=arabic, nationality_id=old_nationality_id) \
+                # STRICT manual-wins: skip manually edited results, hand-entered
+                # medals (result__isnull) and hand-entered (MANUAL/IMPORT) records.
+                Result.objects.filter(swimmer=arabic, nationality_id=old_nationality_id,
+                                      manually_edited=False) \
                     .update(nationality_id=arabic.nationality_id)
-                Medal.objects.filter(swimmer=arabic, nationality_id=old_nationality_id) \
+                Medal.objects.filter(swimmer=arabic, nationality_id=old_nationality_id,
+                                     result__isnull=False) \
                     .update(nationality_id=arabic.nationality_id)
-                Record.objects.filter(swimmer=arabic, country_id=old_nationality_id) \
+                Record.objects.filter(swimmer=arabic, country_id=old_nationality_id,
+                                      source='AUTO') \
                     .update(country_id=arabic.nationality_id)
                 for cid in set(Result.objects.filter(swimmer=arabic)
                                .values_list('championship_id', flat=True)):

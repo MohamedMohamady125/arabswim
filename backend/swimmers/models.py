@@ -122,13 +122,18 @@ def restamp_result_nationalities(swimmer):
             country_id = ch.to_country_id
         return country_id
 
-    for r in Result.objects.filter(swimmer=swimmer).select_related('championship'):
+    # A manually edited result keeps the nationality the admin set (STRICT
+    # manual-wins rule) — the timeline restamp must skip it.
+    for r in Result.objects.filter(swimmer=swimmer).exclude(manually_edited=True).select_related('championship'):
         country_id = country_at(r.championship.date)
         if r.nationality_id != country_id:
             r.nationality_id = country_id
             r.save(update_fields=['nationality'])
 
     for m in Medal.objects.filter(swimmer=swimmer).select_related('championship', 'result'):
+        # Hand-entered medals (no linked result) carry the admin's nationality.
+        if m.result_id is None:
+            continue
         # Relay medals keep the relay result's (team's) country
         if m.result_id and m.result.swimmer_id != swimmer.id:
             continue

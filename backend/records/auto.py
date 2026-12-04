@@ -148,7 +148,7 @@ def check_and_update_records(result):
             # previous current record(s) so the "new records" list
             # (is_new=True) shows only the latest, not every record ever
             # broken here.
-            existing.filter(is_new=True).update(is_new=False)
+            existing.filter(is_new=True, source='AUTO').update(is_new=False)
 
             # New record! Create it
             Record.objects.create(

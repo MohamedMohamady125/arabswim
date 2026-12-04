@@ -1,0 +1,53 @@
+/*
+ * Native-mode layer. EVERY selector is scoped under html[data-native], which
+ * is set only inside the Capacitor WebView (src/main.jsx bootNative). In a
+ * browser this file is never loaded (dynamic import in the native branch) and,
+ * even if it were, nothing here would match. No colors are defined — brand
+ * tokens from theme.css are reused verbatim. Spacing/sizing only.
+ */
+
+html[data-native] {
+  /* Safe-area insets exposed as variables for the shell and the tab bar. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  /* Height of the bottom tab bar (content below), set here so both the bar
+   * (Task 4) and the content padding agree on one number. */
+  --tabbar-height: 56px;
+  /* Disable the iOS text-size bump in landscape so the tuned scale holds. */
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Never let a rubber-band scroll reveal white behind the navy chrome. */
+html[data-native],
+html[data-native] body {
+  background: var(--color-accent-800);
+  overscroll-behavior-y: none;
+}
+
+/* Honor the notch / rounded corners in landscape. */
+html[data-native] body {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+/* Touch targets: comfortable minimum hit area for the primary controls
+ * (Fitts's Law). Scoped to interactive elements so dense data tables are
+ * untouched. */
+html[data-native] button,
+html[data-native] a[role="button"],
+html[data-native] [role="button"],
+html[data-native] input[type="button"],
+html[data-native] input[type="submit"] {
+  min-height: 44px;
+}
+
+/* Kill the tap-highlight flash and long-press callout for an app feel. */
+html[data-native] a,
+html[data-native] button {
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-native] {
+  -webkit-touch-callout: none;
+}

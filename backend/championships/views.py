@@ -54,7 +54,9 @@ class SubClassificationViewSet(viewsets.ModelViewSet):
 class ChampionshipPagination(PageNumberPagination):
     page_size = 25
     page_size_query_param = 'page_size'
-    max_page_size = 10000
+    # Capped to blunt bulk scraping. Frontend's largest legit request is 1000
+    # (meet pickers / medal tables); 10000 only served scrapers.
+    max_page_size = 1000
 
 
 class ChampionshipViewSet(viewsets.ModelViewSet):

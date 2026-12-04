@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Third party
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     # Local apps
     'core',
@@ -194,11 +195,19 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '200/minute',
         'user': '500/minute',
+        # Tight scoped limits for credential endpoints (brute force / mass signup)
+        'login': '10/minute',
+        'register': '5/minute',
     },
+    # CRITICAL: without this, DRF keys throttles on the whole X-Forwarded-For
+    # header, so a scraper rotating that header gets a fresh bucket per request
+    # and the limits above never apply. Railway puts exactly ONE proxy in front
+    # of gunicorn, so trust one hop. BUMP TO 2 when Cloudflare is added in front.
+    'NUM_PROXIES': 1,
 }
 
 # Uploads: cap request sizes (imports are the largest legitimate payloads)
-DATA_UPLOAD_MAX_MEMORY_SIZE = 130 * 1024 * 1024  # 130 MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB (non-file body; anti-DoS)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB then temp file
 
 # HTTPS hardening (production only; Railway terminates TLS at its proxy)
@@ -228,6 +237,14 @@ FRONTEND_URL = os.environ.get('FRONTEND_URL', 'https://arabswim-modernist.vercel
 
 # JWT
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
+    # Short access token limits the damage window of a stolen token. The
+    # frontend auto-refreshes on 401 (api/client.js), so this is invisible.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    # Rotate on refresh and blacklist the old one, so a leaked refresh token
+    # stops working once the real user refreshes. Requires the token_blacklist
+    # app (added to INSTALLED_APPS) + its migration (run on deploy via start.sh).
+    # The frontend persists the rotated refresh token (api/client.js setTokens).
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
 }

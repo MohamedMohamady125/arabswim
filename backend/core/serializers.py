@@ -53,7 +53,15 @@ class ProfileClaimSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
     user_email = serializers.CharField(source='user.email', read_only=True)
     swimmer_name = serializers.CharField(source='swimmer.name', read_only=True)
-    id_document = serializers.ImageField(read_only=True)
+    # Signed, 24h-expiring URL — ID documents are not world-readable. Only the
+    # admin/owner who fetched this record gets a working link (see core.images).
+    id_document = serializers.SerializerMethodField()
+
+    def get_id_document(self, obj):
+        if not obj.id_document:
+            return None
+        from core.images import sign_claim_path
+        return f'{obj.id_document.url}?token={sign_claim_path(obj.id_document.name)}'
 
     class Meta:
         model = ProfileClaim

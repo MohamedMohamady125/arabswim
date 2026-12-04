@@ -34,6 +34,12 @@ frontend/.next/
 *.html
 !frontend/index.html
 
+# Database dumps / backups — NEVER commit (full dataset + PII)
+*.dump
+*.sql
+*.json.gz
+*.sqlite3
+
 # Extra
 **/__pycache__/
 Screenshot*

@@ -30,6 +30,8 @@ DERIVED_DIR = '_derived'
 PORTRAIT_FIELDS = {('swimmers', 'swimmer', 'photo'), ('core', 'photorequest', 'photo')}
 JPEG_QUALITY = 88
 WEBP_QUALITY = 82
+# fit_circle: badge diameter over artwork diameter
+CIRCLE_MARGIN = 1.03
 
 
 def _has_real_alpha(img):
@@ -218,7 +220,44 @@ def trim_borders(img):
     return img.crop(box)
 
 
-def derived_image(media_root, rel_path, width, trim=False, webp=True):
+def fit_circle(img):
+    """Square copy of a logo, sized so the artwork exactly fills the circle a
+    round badge cuts out of it. The artwork is whatever is not transparent, or
+    not the flat backdrop shared by all four corners; the square is filled
+    with that backdrop, so a crest on white or on its club colour reaches the
+    rim instead of floating small in the middle, and a square or wide logo is
+    scaled down just enough that its corners stay inside. An image with no
+    flat backdrop (a photo) is cut to its centre square."""
+    import numpy as np
+    w, h = img.size
+    mask, fill = None, (0, 0, 0, 0)
+    if img.mode == 'RGBA':
+        mask = np.asarray(img.getchannel('A')) > 8
+        if mask.all():
+            mask = None
+    if mask is None:
+        rgb = img.convert('RGB')
+        corners = [rgb.getpixel(p) for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
+        base = corners[0]
+        if not all(max(abs(c[i] - base[i]) for i in range(3)) <= 10 for c in corners):
+            side = min(w, h)
+            left, top = (w - side) // 2, (h - side) // 2
+            return img.crop((left, top, left + side, top + side))
+        mask = np.abs(np.asarray(rgb).astype(np.int16) - np.array(base, dtype=np.int16)).max(axis=2) > 14
+        fill = tuple(base) + ((255,) if img.mode == 'RGBA' else ())
+    if not mask.any():
+        return img
+    ys, xs = np.nonzero(mask)
+    cx, cy = (xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2
+    radius = float(np.sqrt(((xs + 0.5 - cx) ** 2 + (ys + 0.5 - cy) ** 2).max()))
+    # a hair of air so the artwork never touches the badge's own border
+    side = max(2, int(np.ceil(radius * 2 * CIRCLE_MARGIN)))
+    canvas = Image.new(img.mode, (side, side), fill)
+    canvas.paste(img, (round(side / 2 - cx), round(side / 2 - cy)))
+    return canvas
+
+
+def derived_image(media_root, rel_path, width, trim=False, webp=True, circle=False):
     """Return (absolute_path, content_type) of a cached, resized copy of
     media_root/rel_path, creating it on first use. Returns None when the
     source is missing or is not a still image we can process (the caller
@@ -233,7 +272,7 @@ def derived_image(media_root, rel_path, width, trim=False, webp=True):
     st = os.stat(src)
     width = bucket_width(width)
     key = hashlib.sha1(f'{rel_path}|{int(st.st_mtime)}|{st.st_size}'.encode()).hexdigest()[:16]
-    stem = f'{key}-{width}{"-t" if trim else ""}'
+    stem = f'{key}-{width}{"-c" if circle else "-t" if trim else ""}'
     out_dir = os.path.join(str(media_root), DERIVED_DIR, key[:2])
     wanted = (('.webp', 'image/webp'),) if webp else (('.png', 'image/png'), ('.jpg', 'image/jpeg'))
     for ext, ctype in wanted:
@@ -249,7 +288,9 @@ def derived_image(media_root, rel_path, width, trim=False, webp=True):
         img = ImageOps.exif_transpose(img)
         alpha = _has_real_alpha(img)
         img = img.convert('RGBA' if alpha else 'RGB')
-        if trim:
+        if circle:
+            img = fit_circle(img)
+        elif trim:
             img = trim_borders(img)
         if img.width > width:
             img = img.resize((width, max(1, round(img.height * width / img.width))), Image.LANCZOS)
@@ -269,13 +310,55 @@ def derived_image(media_root, rel_path, width, trim=False, webp=True):
         return None
 
 
-def serve_image(request, width, path):
-    """GET /img/<width>/<path under MEDIA_ROOT>[?trim=1]"""
+# --- Private claim documents (government IDs) ------------------------------
+# Files under claims/ are passport/national-ID scans. They must NOT be
+# world-readable by guessing the UUID URL. We serve them only with a signed,
+# expiring token minted by the API (ProfileClaimSerializer) for admins/owners.
+from django.core import signing  # noqa: E402
+
+_CLAIM_SALT = 'claim-media'
+_CLAIM_MAX_AGE = 60 * 60 * 24  # 24 hours
+
+
+def sign_claim_path(name):
+    """Token proving the holder was handed this exact claim path by the API."""
+    return signing.dumps(name, salt=_CLAIM_SALT)
+
+
+def _claim_token_ok(path, token):
+    if not token:
+        return False
+    try:
+        return signing.loads(token, salt=_CLAIM_SALT, max_age=_CLAIM_MAX_AGE) == path
+    except signing.BadSignature:
+        return False
+
+
+def _is_private(path):
+    return path.startswith('claims/')
+
+
+def serve_media(request, path):
+    """GET /media/<path> — like django static serve, but claim/ID documents
+    require a valid signed ?token (see sign_claim_path)."""
     from django.conf import settings
-    from django.http import FileResponse
+    from django.http import HttpResponseForbidden
     from django.views.static import serve
+    if _is_private(path) and not _claim_token_ok(path, request.GET.get('token')):
+        return HttpResponseForbidden('Forbidden')
+    return serve(request, path, document_root=settings.MEDIA_ROOT)
+
+
+def serve_image(request, width, path):
+    """GET /img/<width>/<path under MEDIA_ROOT>[?trim=1 | ?fit=circle]"""
+    from django.conf import settings
+    from django.http import FileResponse, HttpResponseForbidden
+    from django.views.static import serve
+    if _is_private(path) and not _claim_token_ok(path, request.GET.get('token')):
+        return HttpResponseForbidden('Forbidden')
     webp = 'image/webp' in request.META.get('HTTP_ACCEPT', '')
-    res = derived_image(settings.MEDIA_ROOT, path, width, trim=request.GET.get('trim') == '1', webp=webp)
+    res = derived_image(settings.MEDIA_ROOT, path, width, trim=request.GET.get('trim') == '1', webp=webp,
+                        circle=request.GET.get('fit') == 'circle')
     if not res:
         # missing (404) or not processable (animated GIF, odd format): original
         return serve(request, path, document_root=settings.MEDIA_ROOT)

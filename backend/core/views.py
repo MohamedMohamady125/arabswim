@@ -1,7 +1,8 @@
 import re
 
 from rest_framework import viewsets, permissions
-from rest_framework.decorators import api_view, permission_classes, action
+from rest_framework.decorators import api_view, permission_classes, action, throttle_classes
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from django.contrib.auth import get_user_model
@@ -20,6 +21,11 @@ from .serializers import (
 User = get_user_model()
 
 
+class RegisterRateThrottle(AnonRateThrottle):
+    """Per-IP cap on self-registration (rate from settings: 'register')."""
+    scope = 'register'
+
+
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def me(request):
@@ -28,6 +34,7 @@ def me(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([RegisterRateThrottle])
 def register(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)

@@ -5,6 +5,8 @@ from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from django.db.models import Min, F
 from core.audit import AuditLogMixin
+from core.permissions import IsAdmin
+from core.uploads import validate_import_file
 from .models import Record
 from .serializers import RecordSerializer, RecordCreateSerializer
 
@@ -109,7 +111,7 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
         return resp
 
     @action(detail=False, methods=['post'], url_path='import-excel',
-            permission_classes=[IsAuthenticated])
+            permission_classes=[IsAdmin])
     def import_excel(self, request):
         """Import records from an Excel sheet (records only, no results).
 
@@ -128,6 +130,9 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
         f = request.FILES.get('file')
         if not f:
             return Response({'error': 'No file uploaded (field name: file)'}, status=400)
+        upload_error = validate_import_file(f)
+        if upload_error:
+            return Response({'error': upload_error}, status=400)
         try:
             wb = load_workbook(f, data_only=True)
         except Exception:

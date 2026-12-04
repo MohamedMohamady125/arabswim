@@ -1,0 +1,35 @@
+# Keep the full dataset and secrets OUT of the Docker image.
+# Build context is backend/ (Dockerfile: COPY . .), so the root .dockerignore
+# does NOT apply here — this file is the only guard for Dockerfile builds.
+
+# Database dumps / backups / local DB — full dataset + PII
+*.dump
+*.sql
+*.json.gz
+*.sqlite3
+
+# Secrets / env
+.env
+.env.*
+
+# Python caches / virtualenvs
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+
+# Local media + collected static (served from volume / rebuilt in start.sh)
+media/
+staticfiles/
+
+# One-off / audit scripts not part of the running app
+_integrity_audit*.py
+audit_*.py
+fix_*.py
+inject_*.py
+merge_*.py
+
+# Stray docs / uploads
+*.pdf
+*.PDF

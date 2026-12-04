@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { getToken, getRefresh, setAccess, clearTokens } from '../native/storage'
+import { getToken, getRefresh, setAccess, setTokens, clearTokens } from '../native/storage'
 
 // Public reads for everyone; JWT attached when the admin is signed in.
 const API_BASE =
@@ -25,7 +25,11 @@ api.interceptors.response.use(
         error.config._retry = true
         try {
           const res = await axios.post(`${API_BASE}/auth/refresh/`, { refresh: refreshToken })
-          setAccess(res.data.access)
+          // Backend rotates refresh tokens (ROTATE_REFRESH_TOKENS) and blacklists
+          // the old one, so persist the new refresh token when one comes back —
+          // otherwise the next refresh uses a blacklisted token and logs us out.
+          if (res.data.refresh) setTokens(res.data.access, res.data.refresh)
+          else setAccess(res.data.access)
           error.config.headers.Authorization = `Bearer ${res.data.access}`
           return api(error.config)
         } catch { /* fall through to the anonymous retry below */ }

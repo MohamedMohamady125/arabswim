@@ -42,7 +42,9 @@ class SwimmerSearchFilter(filters.SearchFilter):
 class SwimmerPagination(PageNumberPagination):
     page_size = 50
     page_size_query_param = 'page_size'
-    max_page_size = 10000
+    # Capped to blunt bulk scraping. The frontend never requests more than ~15
+    # swimmers at once; anything higher was only useful to a scraper.
+    max_page_size = 200
 
 
 class SwimmerViewSet(viewsets.ModelViewSet):

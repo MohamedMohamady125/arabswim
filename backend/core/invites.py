@@ -16,6 +16,7 @@ from django.utils import timezone
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from .models import Country, Invite
 from .permissions import IsAdmin
@@ -237,6 +238,12 @@ class EmailOrUsernameTokenSerializer(TokenObtainPairSerializer):
         return super().validate(attrs)
 
 
+class _LoginRateThrottle(AnonRateThrottle):
+    """Per-IP cap on login attempts to slow credential stuffing (scope 'login')."""
+    scope = 'login'
+
+
 class LoginView(TokenObtainPairView):
     serializer_class = EmailOrUsernameTokenSerializer
+    throttle_classes = [_LoginRateThrottle]
 

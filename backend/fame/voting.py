@@ -27,8 +27,11 @@ def _hash(kind, value):
 
 
 def client_address(request):
+    # Use the RIGHT-MOST X-Forwarded-For entry (the hop added by our own proxy),
+    # not the left-most — the client fully controls the left side and can spoof
+    # it to get unlimited votes. Railway adds exactly one trusted hop.
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    return (forwarded.split(',')[0].strip() if forwarded else '') or request.META.get('REMOTE_ADDR', '')
+    return (forwarded.split(',')[-1].strip() if forwarded else '') or request.META.get('REMOTE_ADDR', '')
 
 
 def voter_key(device_id):

@@ -42,8 +42,9 @@ def _fastest_eligible(record_type, event_id, pool, sex, country_id, is_relay):
     qs = Result.objects.filter(event_id=event_id, is_hc=False, time_centiseconds__gt=0)
     if pool != 'OW':
         qs = qs.filter(championship__pool=pool)
-    if not is_relay:
-        qs = qs.filter(swimmer__sex=sex)
+    # Relay record books are per-sex too (placeholder swimmer carries the sex),
+    # so always filter by sex — a men's relay must not restore the women's book.
+    qs = qs.filter(swimmer__sex=sex)
     if record_type == 'NATIONAL':
         qs = qs.filter(Q(nationality_id=country_id)
                        | Q(nationality__isnull=True, swimmer__nationality_id=country_id))

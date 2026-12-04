@@ -408,6 +408,14 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        from core.permissions import is_admin
+        admin = is_admin(self.request.user)
+        # Hidden (unpublished) meets must never reach non-admins on ANY action.
+        # Detail routes (results / all-results / stats / live / compare) used to
+        # bypass the list-only filter below and leaked hidden meets by guessing
+        # the integer id.
+        if not admin:
+            qs = qs.filter(is_published=True)
         # List-only filters. They must NOT apply to detail actions: e.g.
         # country-swimmers is called with ?country=<nationality>, and
         # filtering the base queryset by host country would 404 get_object.
@@ -426,8 +434,10 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             from calendar_app.models import CalendarEvent
             qs = qs.filter(pk__in=CalendarEvent.objects.exclude(championship=None).values('championship'))
         # Unpublished meets stay off the championships list and calendar;
-        # admin tools (manual entry search) pass include_unpublished=1.
-        if not self.request.query_params.get('include_unpublished'):
+        # admin tools (manual entry search) pass include_unpublished=1. The flag
+        # is honoured for admins only — a non-admin is already published-filtered
+        # above, so they can never use it to reveal hidden meets.
+        if not (admin and self.request.query_params.get('include_unpublished')):
             qs = qs.filter(is_published=True)
         qs = qs.annotate(
             results_count_annotated=Count('results'),
@@ -1273,12 +1283,16 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         from core.models import Event
 
         champ_id = request.query_params.get('championship')
-        base = Championship.objects.select_related('country', 'classification')
+        # Public home-page endpoint: only ever expose published, non-calendar meets.
+        base = Championship.objects.select_related('country', 'classification').filter(
+            is_published=True, is_calendar_only=False)
         if champ_id:
-            champ = base.filter(pk=champ_id).first()
+            try:
+                champ = base.filter(pk=int(champ_id)).first()
+            except (TypeError, ValueError):
+                champ = None  # non-numeric id → no override instead of a 500
         else:
-            published = base.filter(is_published=True, is_calendar_only=False,
-                                    results__isnull=False)
+            published = base.filter(results__isnull=False)
             # Prefer a headline Arab/GCC meet; if none exist yet, fall back to
             # the most recent published meet of any classification so the home
             # page is never empty.
@@ -2458,6 +2472,10 @@ class ResultViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        from core.permissions import is_admin
+        # Never serve rows from an unpublished meet to a non-admin.
+        if not is_admin(self.request.user):
+            qs = qs.filter(championship__is_published=True)
         swimmer = self.request.query_params.get('swimmer')
         championship = self.request.query_params.get('championship')
         event = self.request.query_params.get('event')
@@ -2509,6 +2527,13 @@ class ResultViewSet(viewsets.ModelViewSet):
         from core.audit import log_delete
         log_delete(instance, self.request.user)
         championship = instance.championship
+        # Delete this result's medals FIRST. Medal.result is SET_NULL, so a bare
+        # instance.delete() would leave the medal with result=NULL, which
+        # recompute_medals treats as a hand-entered (manual) medal: it survives
+        # forever AND blocks re-awarding that swimmer/event. The bulk-delete
+        # paths already do this; the single delete did not.
+        from medals.models import Medal
+        Medal.objects.filter(result=instance).delete()
         instance.delete()
         from medals.utils import recompute_medals
         recompute_medals(championship)

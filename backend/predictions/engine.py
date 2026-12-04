@@ -283,10 +283,14 @@ def compute_snapshot(championship):
 
         placements, medals, standards, medalists_per_sim = _simulate_event(field)
 
+        # A thin field (e.g. 2 entrants) leaves the bronze (or silver) bucket
+        # empty — divide defensively so the whole meet's snapshot doesn't 500.
+        def _avg(vals):
+            return (sum(vals) / len(vals)) if vals else None
         std = {
-            'gold_cs': sum(standards[0]) / len(standards[0]),
-            'silver_cs': sum(standards[1]) / len(standards[1]),
-            'bronze_cs': sum(standards[2]) / len(standards[2]),
+            'gold_cs': _avg(standards[0]),
+            'silver_cs': _avg(standards[1]),
+            'bronze_cs': _avg(standards[2]),
         }
         rows = []
         for i, f in enumerate(field):

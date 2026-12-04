@@ -1834,6 +1834,10 @@ def confirm_import(preview_data, swimmer_decisions, championship_id=None, champi
                     if team:
                         existing.team = team
                     existing.save()
+                    # Re-check records for this improved swim. Without this the
+                    # end-of-import pass (filter id__in=claimed_results) skips it,
+                    # so a corrected faster time never creates its Arab record.
+                    claimed_results.add(existing.id)
                     created_results += 1
                 else:
                     from .parsers.base import format_centiseconds

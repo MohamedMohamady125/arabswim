@@ -131,9 +131,11 @@ def check_and_update_records(result):
             if scope == 'NATIONAL' and country_id:
                 existing = existing.filter(country_id=country_id)
 
-            # Filter by gender for individual events
-            if not cand_event.is_relay:
-                existing = existing.filter(swimmer__sex=swimmer.sex)
+            # Filter by gender. Relay records are stored on a per-sex placeholder
+            # swimmer and share one Event across M/F/X, so they MUST be filtered by
+            # sex too — otherwise a men's relay record blocks or (via the prune
+            # below) deletes the women's relay record for the same event.
+            existing = existing.filter(swimmer__sex=swimmer.sex)
 
             best = existing.order_by('time_centiseconds').first()
 

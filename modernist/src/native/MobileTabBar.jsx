@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Home, Trophy, BarChart3, Users, Menu } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
@@ -23,7 +23,6 @@ export function MobileTabBar() {
   const { isAdmin } = useAuth()
   const { features } = useFeatures()
   const navigate = useNavigate()
-  const location = useLocation()
 
   const tabs = TABS.filter((t) => !t.feature || isAdmin || features[t.feature] !== false)
 
@@ -31,20 +30,24 @@ export function MobileTabBar() {
   // exhausted background the app instead of leaving a blank WebView.
   useEffect(() => {
     if (platform !== 'android') return undefined
-    let remove = () => {}
+    let handle = null
     let cancelled = false
     import('@capacitor/app').then(({ App }) => {
       if (cancelled) return
       App.addListener('backButton', ({ canGoBack }) => {
         if (canGoBack) navigate(-1)
         else App.minimizeApp()
-      }).then((handle) => { remove = () => handle.remove() })
+      }).then((h) => {
+        // if cleanup already ran before the listener resolved, remove it now
+        if (cancelled) h.remove()
+        else handle = h
+      })
     })
-    return () => { cancelled = true; remove() }
+    return () => { cancelled = true; handle?.remove() }
   }, [navigate])
 
   return (
-    <nav className="asw-tabbar" aria-label="Primary" key={location.pathname.split('/')[1] || 'home'}>
+    <nav className="asw-tabbar" aria-label="Primary">
       {tabs.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}

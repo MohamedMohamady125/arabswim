@@ -34,32 +34,40 @@ function renderApp() {
 }
 
 async function bootNative() {
-  // Load persisted tokens into the sync cache BEFORE first render, so
-  // AuthProvider's getToken() sees a logged-in session on a cold start.
-  await initTokenCache()
   document.documentElement.dataset.native = ''
-  // Native-only CSS layer (safe areas, touch sizing); a separate chunk the
-  // web build never loads.
-  await import('./app-native.css')
   installExternalLinkHandler()
+  // Load persisted tokens into the sync cache BEFORE first render, so
+  // AuthProvider's getToken() sees a logged-in session on a cold start, and
+  // load the native-only CSS layer (a separate chunk the web never loads).
+  // A failure here must NEVER brick the launch: render anyway (worst case the
+  // user starts logged out / unstyled) rather than leave a frozen splash.
+  try {
+    await initTokenCache()
+    await import('./app-native.css')
+  } catch (e) {
+    console.error('[native boot] setup failed, rendering anyway', e)
+  }
   renderApp()
   // After first paint: brand the status bar and dismiss the splash so the
-  // user never sees a white flash.
-  const [{ StatusBar, Style }, { SplashScreen }] = await Promise.all([
-    import('@capacitor/status-bar'),
-    import('@capacitor/splash-screen'),
-  ])
+  // user never sees a white flash. Best-effort and isolated so a plugin hiccup
+  // can't keep the splash up.
   try {
-    await StatusBar.setStyle({ style: Style.Dark }) // light text on navy
-    if (platform === 'android') {
-      await StatusBar.setBackgroundColor({ color: BRAND_NAVY })
-    }
-  } catch { /* status bar unavailable */ }
-  requestAnimationFrame(() => {
+    const [{ StatusBar, Style }, { SplashScreen }] = await Promise.all([
+      import('@capacitor/status-bar'),
+      import('@capacitor/splash-screen'),
+    ])
+    try {
+      await StatusBar.setStyle({ style: Style.Dark }) // light text on navy
+      if (platform === 'android') {
+        await StatusBar.setBackgroundColor({ color: BRAND_NAVY })
+      }
+    } catch { /* status bar unavailable */ }
     requestAnimationFrame(() => {
-      SplashScreen.hide().catch(() => { /* no splash */ })
+      requestAnimationFrame(() => {
+        SplashScreen.hide().catch(() => { /* no splash */ })
+      })
     })
-  })
+  } catch { /* status-bar / splash plugins unavailable */ }
 }
 
 if (isNative) {

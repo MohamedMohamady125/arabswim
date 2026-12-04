@@ -29,10 +29,11 @@ export function installExternalLinkHandler() {
       }
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return
 
-      // External if a new tab was requested or the host differs from the app's
-      // WebView host (capacitor://localhost / https://localhost).
-      const external = a.target === '_blank' || url.host !== window.location.host
-      if (!external) return
+      // Same-host links are internal SPA navigation — leave them to React Router,
+      // even when they declare target=_blank (a new browser tab is meaningless
+      // inside the app, and opening http://localhost/... would show nothing).
+      // Only a genuinely different host is external.
+      if (url.host === window.location.host) return
 
       e.preventDefault()
       Browser.open({ url: url.href }).catch(() => {

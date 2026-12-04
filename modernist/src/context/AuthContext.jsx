@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { getMe } from '../api/core'
+import { getToken, setTokens, clearTokens } from '../native/storage'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(localStorage.getItem('access_token'))
+  const [token, setToken] = useState(getToken())
   const [user, setUser] = useState(null)
-  const [authLoading, setAuthLoading] = useState(!!localStorage.getItem('access_token'))
+  const [authLoading, setAuthLoading] = useState(!!getToken())
 
   useEffect(() => {
     if (!token) {
@@ -24,14 +25,14 @@ export function AuthProvider({ children }) {
   }, [token])
 
   const login = (accessToken, refreshToken) => {
-    localStorage.setItem('access_token', accessToken)
-    localStorage.setItem('refresh_token', refreshToken)
+    // Cache is updated synchronously inside setTokens; persistence (Preferences
+    // on native, localStorage on web) resolves in the background.
+    setTokens(accessToken, refreshToken)
     setToken(accessToken)
   }
 
   const logout = () => {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+    clearTokens()
     setToken(null)
     setUser(null)
     try { sessionStorage.removeItem('asw_visitor_view') } catch { /* private mode */ }

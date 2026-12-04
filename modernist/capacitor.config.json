@@ -4,6 +4,9 @@
   "webDir": "dist",
   "backgroundColor": "#102e56",
   "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
     "SplashScreen": {
       "launchShowDuration": 0,
       "launchAutoHide": false,

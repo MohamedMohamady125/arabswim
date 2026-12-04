@@ -19,8 +19,6 @@ const TABS = [
   { to: '/more', label: 'More', icon: Menu },
 ]
 
-const ROOT_PATHS = new Set(TABS.map((t) => t.to))
-
 export function MobileTabBar() {
   const { isAdmin } = useAuth()
   const { features } = useFeatures()
@@ -29,8 +27,8 @@ export function MobileTabBar() {
 
   const tabs = TABS.filter((t) => !t.feature || isAdmin || features[t.feature] !== false)
 
-  // Android hardware back: step through history, and at a root tab background
-  // the app instead of leaving a blank WebView.
+  // Android hardware back: walk the navigation history, and once it is
+  // exhausted background the app instead of leaving a blank WebView.
   useEffect(() => {
     if (platform !== 'android') return undefined
     let remove = () => {}
@@ -38,11 +36,8 @@ export function MobileTabBar() {
     import('@capacitor/app').then(({ App }) => {
       if (cancelled) return
       App.addListener('backButton', ({ canGoBack }) => {
-        if (ROOT_PATHS.has(window.location.pathname) || !canGoBack) {
-          App.minimizeApp()
-        } else {
-          navigate(-1)
-        }
+        if (canGoBack) navigate(-1)
+        else App.minimizeApp()
       }).then((handle) => { remove = () => handle.remove() })
     })
     return () => { cancelled = true; remove() }

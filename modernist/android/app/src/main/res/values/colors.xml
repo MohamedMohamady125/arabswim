@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand navy (color-accent-800 token in src/theme.css). Keep in sync. -->
+    <color name="colorPrimary">#102e56</color>
+    <color name="colorPrimaryDark">#102e56</color>
+    <color name="colorAccent">#102e56</color>
+</resources>

@@ -421,6 +421,7 @@ export default function Layout() {
   if (isNative) {
     return (
       <div className="shell">
+        <div className="asw-statusbar-scrim" aria-hidden="true" />
         <main id="main" className="shell-main">
           <Outlet />
         </main>

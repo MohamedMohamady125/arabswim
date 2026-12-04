@@ -32,6 +32,27 @@ html[data-native] body {
   padding-right: var(--safe-right);
 }
 
+/* Keep content below the status bar. On Android 15 (edge-to-edge) the WebView
+ * draws under a transparent status bar, so reserve its height at the top of the
+ * shell; the navy body background fills that strip, keeping the light status-bar
+ * icons readable. On iOS (overlaysWebView:false) the inset is 0, so no change. */
+html[data-native] .shell {
+  padding-top: var(--safe-top);
+}
+
+/* Navy scrim behind the (transparent, edge-to-edge) status bar so the light
+ * status-bar icons stay readable; sits in the reserved strip only, leaving the
+ * page background untouched. */
+html[data-native] .asw-statusbar-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: var(--color-accent-800);
+  z-index: 1001;
+}
+
 /* Touch targets: comfortable minimum hit area for the primary controls
  * (Fitts's Law). Scoped to interactive elements so dense data tables are
  * untouched. */

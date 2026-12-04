@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext'
 import { FeaturesProvider } from './context/FeaturesContext'
 import { isNative, platform } from './native/platform'
 import { initTokenCache } from './native/storage'
+import { installExternalLinkHandler } from './native/externalLinks'
 import './theme.css'
 import './audit-chrome.css'
 import './audit-meets.css'
@@ -40,6 +41,7 @@ async function bootNative() {
   // Native-only CSS layer (safe areas, touch sizing); a separate chunk the
   // web build never loads.
   await import('./app-native.css')
+  installExternalLinkHandler()
   renderApp()
   // After first paint: brand the status bar and dismiss the splash so the
   // user never sees a white flash.

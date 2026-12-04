@@ -10,6 +10,8 @@ import api from '../api/client'
 import Flag from './Flag'
 import { Loading } from './ui'
 import { usePrelaunch, pathAllowed } from '../prelaunch'
+import { isNative } from '../native/platform'
+import { MobileTabBar } from '../native/MobileTabBar'
 
 // nav path → launch-toggle key (sections the admin can hide)
 const FEATURE_PATHS = {
@@ -36,7 +38,7 @@ const FEATURE_PATHS = {
 }
 
 // Admins always see every section (so they can preview before launch)
-function useNav() {
+export function useNav() {
   const { isAdmin } = useAuth()
   const { features } = useFeatures()
   if (isAdmin) return NAV
@@ -115,7 +117,7 @@ const asList = (d) => (Array.isArray(d) ? d : d?.results || [])
 // Mental Model: the box promises "swimmers, meets, clubs", so it searches all
 // three. Chunking: suggestions are grouped by kind. Doherty Threshold: results
 // appear while typing. Enter still opens the full swimmer search.
-function SearchBox({ compact = false, onDone }) {
+export function SearchBox({ compact = false, onDone }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState(null) // null = closed
   const [busy, setBusy] = useState(false)
@@ -410,6 +412,19 @@ export default function Layout() {
         <LockedHeader ownPath={ownPath} />
         <main id="main" className="shell-main">{body}</main>
         <footer className="prelaunch-foot">© {new Date().getFullYear()} ArabSwim</footer>
+      </div>
+    )
+  }
+  // Native (iOS/Android): a bottom tab bar replaces the web header/drawer and
+  // footer (Jakob's Law — the platform convention). Content gets bottom padding
+  // in app-native.css so the fixed bar never covers it. Browser is untouched.
+  if (isNative) {
+    return (
+      <div className="shell">
+        <main id="main" className="shell-main">
+          <Outlet />
+        </main>
+        <MobileTabBar />
       </div>
     )
   }

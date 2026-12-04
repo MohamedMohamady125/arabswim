@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
+import { MoreScreen } from './native/MobileTabBar'
 import PageTracker from './components/PageTracker'
 import { useAuth } from './context/AuthContext'
 import { useFeatures } from './context/FeaturesContext'
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="/admin/name-match" element={<RequireAdmin><NameMatch /></RequireAdmin>} />
         <Route path="/import" element={<RequireAdmin><Import /></RequireAdmin>} />
         <Route path="/" element={<Home />} />
+        <Route path="/more" element={<MoreScreen />} />
         <Route path="/championships" element={<Championships />} />
         <Route path="/meets/:id" element={<MeetDetail />} />
         <Route path="/calendar" element={<RequireFeature flag="calendar"><Calendar /></RequireFeature>} />

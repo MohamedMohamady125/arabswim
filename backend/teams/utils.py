@@ -511,12 +511,20 @@ def cleanup_orphan_teams():
             used_keys.add(normalize_team_key(name) or name.casefold())
 
     candidates = (
-        Team.objects.filter(is_national_team=False, founded_year__isnull=True,
+        Team.objects.filter(is_national_team=False, is_academy=False,
+                            founded_year__isnull=True,
                             website='', address='', email='', phone='')
         .filter(Q(logo='') | Q(logo__isnull=True))
         .filter(Q(banner='') | Q(banner__isnull=True))
-        .annotate(trophy_count=Count('trophies'))
-        .filter(trophy_count=0)
+        .annotate(trophy_count=Count('trophies', distinct=True),
+                  account_count=Count('accounts', distinct=True),
+                  invite_count=Count('invites', distinct=True),
+                  board_count=Count('board_members', distinct=True),
+                  session_count=Count('training_sessions', distinct=True))
+        # Never delete a club someone owns or was invited to, or one carrying
+        # a board / training schedule — that is real, curated, owner data.
+        .filter(trophy_count=0, account_count=0, invite_count=0,
+                board_count=0, session_count=0)
     )
     deleted = 0
     for team in candidates:

@@ -2126,31 +2126,33 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         swimmer_ids = request.data.get('swimmer_ids', [])
         if not swimmer_ids:
             return Response({'error': 'swimmer_ids required'}, status=400)
+        from django.db import transaction
         qs = championship.results.filter(swimmer_id__in=swimmer_ids)
         count = qs.count()
-        # Medal.result is SET_NULL: deleting results would orphan their
-        # medals into "manual" ones that recompute can never remove (and
-        # that block re-awarding to the same swimmer/event).
-        from medals.models import Medal
-        Medal.objects.filter(result__in=qs).delete()
-        qs.delete()
-        # Recompute medals after cleanup
-        from medals.utils import recompute_medals
-        recompute_medals(championship)
-        # Clean up orphan swimmers
-        from swimmers.models import Swimmer
-        orphans = Swimmer.objects.filter(
-            id__in=swimmer_ids,
-            results__isnull=True,
-            medals__isnull=True,
-            records__isnull=True,
-            hall_of_fame_entries__isnull=True,
-        )
-        orphans_deleted = orphans.count()
-        orphans.delete()
-        # Clubs whose swimmers were all removed must not linger as teams
-        from teams.utils import cleanup_orphan_teams
-        teams_deleted = cleanup_orphan_teams()
+        with transaction.atomic():
+            # Medal.result is SET_NULL: deleting results would orphan their
+            # medals into "manual" ones that recompute can never remove (and
+            # that block re-awarding to the same swimmer/event).
+            from medals.models import Medal
+            Medal.objects.filter(result__in=qs).delete()
+            qs.delete()
+            # Recompute medals after cleanup
+            from medals.utils import recompute_medals
+            recompute_medals(championship)
+            # Clean up orphan swimmers
+            from swimmers.models import Swimmer
+            orphans = Swimmer.objects.filter(
+                id__in=swimmer_ids,
+                results__isnull=True,
+                medals__isnull=True,
+                records__isnull=True,
+                hall_of_fame_entries__isnull=True,
+            )
+            orphans_deleted = orphans.count()
+            orphans.delete()
+            # Clubs whose swimmers were all removed must not linger as teams
+            from teams.utils import cleanup_orphan_teams
+            teams_deleted = cleanup_orphan_teams()
         return Response({
             'deleted_results': count,
             'deleted_orphan_swimmers': orphans_deleted,
@@ -2164,28 +2166,30 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         result_ids = request.data.get('result_ids', [])
         if not result_ids:
             return Response({'error': 'result_ids required'}, status=400)
+        from django.db import transaction
         qs = championship.results.filter(id__in=result_ids)
         # Gather swimmer ids before deleting so we can check for orphans
         swimmer_ids = list(qs.values_list('swimmer_id', flat=True).distinct())
         count = qs.count()
-        # See bulk_delete_results: never orphan medals into manual ones.
-        from medals.models import Medal
-        Medal.objects.filter(result__in=qs).delete()
-        qs.delete()
-        from medals.utils import recompute_medals
-        recompute_medals(championship)
-        from swimmers.models import Swimmer
-        orphans = Swimmer.objects.filter(
-            id__in=swimmer_ids,
-            results__isnull=True,
-            medals__isnull=True,
-            records__isnull=True,
-            hall_of_fame_entries__isnull=True,
-        )
-        orphans_deleted = orphans.count()
-        orphans.delete()
-        from teams.utils import cleanup_orphan_teams
-        teams_deleted = cleanup_orphan_teams()
+        with transaction.atomic():
+            # See bulk_delete_results: never orphan medals into manual ones.
+            from medals.models import Medal
+            Medal.objects.filter(result__in=qs).delete()
+            qs.delete()
+            from medals.utils import recompute_medals
+            recompute_medals(championship)
+            from swimmers.models import Swimmer
+            orphans = Swimmer.objects.filter(
+                id__in=swimmer_ids,
+                results__isnull=True,
+                medals__isnull=True,
+                records__isnull=True,
+                hall_of_fame_entries__isnull=True,
+            )
+            orphans_deleted = orphans.count()
+            orphans.delete()
+            from teams.utils import cleanup_orphan_teams
+            teams_deleted = cleanup_orphan_teams()
         return Response({
             'deleted_results': count,
             'deleted_orphan_swimmers': orphans_deleted,

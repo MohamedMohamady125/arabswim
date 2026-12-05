@@ -130,6 +130,8 @@ def site_features(request):
                 )
         from .prelaunch import forget_cached_state
         forget_cached_state()
+        from .feature_gate import forget_cached_state as forget_feature_state
+        forget_feature_state()
     out = {key: True for key in FEATURE_KEYS}
     # the pre-launch lock is on until an admin turns it off (core/prelaunch.py)
     out['prelaunch'] = True
@@ -188,23 +190,34 @@ class ProfileClaimViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
+        from django.db import transaction
         claim = self.get_object()
         if claim.status != 'PENDING':
             return Response({'error': 'This claim has already been reviewed'}, status=400)
         if hasattr(claim.swimmer, 'account') and claim.swimmer.account:
             return Response({'error': 'This swimmer profile has already been claimed'}, status=400)
-        claim.user.role = 'ATHLETE'
-        claim.user.swimmer = claim.swimmer
-        claim.user.save(update_fields=['role', 'swimmer'])
-        claim.status = 'APPROVED'
-        claim.reviewed_at = timezone.now()
-        claim.reviewed_by = request.user
-        claim.save(update_fields=['status', 'reviewed_at', 'reviewed_by'])
-        # Auto-decline other pending claims on the same swimmer
-        ProfileClaim.objects.filter(swimmer=claim.swimmer, status='PENDING').exclude(pk=claim.pk).update(
-            status='DECLINED', note='Profile was claimed by another verified account',
-            reviewed_at=timezone.now(), reviewed_by=request.user,
-        )
+        # Approving overwrites the account's role with ATHLETE. Refuse if the
+        # account is already something else (CLUB/FEDERATION/ACADEMY/ADMIN) —
+        # a swimmer claim must never silently demote a club or federation
+        # owner. Only a plain viewer (or an existing athlete) may become one.
+        if claim.user.role not in ('VIEWER', 'ATHLETE'):
+            return Response(
+                {'error': f'This account is a {claim.user.get_role_display()} and cannot be '
+                          f'converted to an athlete profile. Ask the user to sign up a separate account.'},
+                status=400)
+        with transaction.atomic():
+            claim.user.role = 'ATHLETE'
+            claim.user.swimmer = claim.swimmer
+            claim.user.save(update_fields=['role', 'swimmer'])
+            claim.status = 'APPROVED'
+            claim.reviewed_at = timezone.now()
+            claim.reviewed_by = request.user
+            claim.save(update_fields=['status', 'reviewed_at', 'reviewed_by'])
+            # Auto-decline other pending claims on the same swimmer
+            ProfileClaim.objects.filter(swimmer=claim.swimmer, status='PENDING').exclude(pk=claim.pk).update(
+                status='DECLINED', note='Profile was claimed by another verified account',
+                reviewed_at=timezone.now(), reviewed_by=request.user,
+            )
         _send_claim_email(claim, approved=True)
         return Response(ProfileClaimSerializer(claim, context={'request': request}).data)
 

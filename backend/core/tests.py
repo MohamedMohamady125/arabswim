@@ -249,6 +249,53 @@ class ImagePipelineTests(TestCase):
         self.assertEqual(trim_borders(img).size, (100, 200))
 
 
+class LogoCircleFitTests(TestCase):
+    """fit_circle: a logo is sized so its artwork fills a round badge."""
+
+    def _span(self, img, bg):
+        """Share of the square's width the artwork covers on the middle row."""
+        row = [img.getpixel((x, img.height // 2))[:3] for x in range(img.width)]
+        ink = [x for x, p in enumerate(row) if max(abs(p[i] - bg[i]) for i in range(3)) > 40]
+        return (ink[-1] - ink[0] + 1) / img.width
+
+    def test_round_crest_with_white_margins_reaches_the_rim(self):
+        from PIL import Image, ImageDraw
+        from core.images import fit_circle
+        img = Image.new('RGB', (800, 600), 'white')
+        ImageDraw.Draw(img).ellipse((250, 150, 550, 450), fill=(160, 20, 30))
+        out = fit_circle(img)
+        self.assertEqual(out.width, out.height)
+        self.assertGreater(self._span(out, (255, 255, 255)), 0.94)
+
+    def test_square_artwork_keeps_its_corners_inside_the_circle(self):
+        from PIL import Image
+        from core.images import fit_circle
+        img = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+        img.paste((200, 30, 40, 255), (50, 50, 350, 350))
+        out = fit_circle(img)
+        self.assertEqual(out.width, out.height)
+        # a 300px square needs a circle of 300 * sqrt(2) = 424px
+        self.assertGreaterEqual(out.width, 424)
+        self.assertLess(out.width, 450)
+        self.assertEqual(out.getpixel((2, 2))[3], 0)
+
+    def test_coloured_backdrop_floods_the_square(self):
+        from PIL import Image, ImageDraw
+        from core.images import fit_circle
+        navy = (12, 35, 80)
+        img = Image.new('RGB', (600, 600), navy)
+        ImageDraw.Draw(img).ellipse((200, 200, 400, 400), fill='white')
+        out = fit_circle(img)
+        self.assertEqual(out.getpixel((0, 0)), navy)
+        self.assertGreater(self._span(out, navy), 0.94)
+
+    def test_photo_is_cut_to_its_centre_square(self):
+        from PIL import Image
+        from core.images import fit_circle
+        img = Image.linear_gradient('L').resize((300, 200)).convert('RGB')
+        self.assertEqual(fit_circle(img).size, (200, 200))
+
+
 class PortraitCutoutTests(TestCase):
     """Framing maths of the swimmer-portrait cut-out (no model needed)."""
 
@@ -720,6 +767,44 @@ class PrelaunchLockTests(TestCase):
             self.assertEqual(self._token_client('o@x.com').patch('/api/v1/features/', {'prelaunch': False}, format='json').status_code, 403)
             self.assertEqual(self._token_client('boss').patch('/api/v1/features/', {'prelaunch': False}, format='json').status_code, 200)
             self.assertFalse(self.anon.get('/api/v1/features/').json()['prelaunch'])
+            self.assertEqual(self.anon.get('/api/v1/countries/').status_code, 200)
+
+
+class FeatureGateTests(TestCase):
+    """A hidden section's API returns 404 to non-admins; admins still reach it."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from django.contrib.auth import get_user_model
+        from core.feature_gate import forget_cached_state
+        from core.prelaunch import forget_cached_state as forget_prelaunch
+        forget_cached_state(); forget_prelaunch()
+        self.U = get_user_model()
+        self.U.objects.create_superuser('boss', 'boss@example.com', 'pw', role='ADMIN')
+        self.U.objects.create_user('o@x.com', 'o@x.com', 'pw', role='CLUB')
+        self.anon = APIClient()
+
+    def _token_client(self, username):
+        from rest_framework.test import APIClient
+        c = APIClient()
+        tok = self.anon.post('/api/v1/auth/login/', {'username': username, 'password': 'pw'}, format='json').json()['access']
+        c.credentials(HTTP_AUTHORIZATION=f'Bearer {tok}')
+        return c
+
+    def test_hidden_section_404_for_non_admins_only(self):
+        from django.test import override_settings
+        from core.models import SiteFeature
+        from core.feature_gate import forget_cached_state
+        with override_settings(FEATURE_GATE_ENFORCED=True):
+            # visible by default
+            self.assertEqual(self.anon.get('/api/v1/coaches/').status_code, 200)
+            # admin hides it
+            SiteFeature.objects.update_or_create(key='coaches', defaults={'enabled': False})
+            forget_cached_state()
+            self.assertEqual(self.anon.get('/api/v1/coaches/').status_code, 404)
+            self.assertEqual(self._token_client('o@x.com').get('/api/v1/coaches/').status_code, 404)
+            self.assertEqual(self._token_client('boss').get('/api/v1/coaches/').status_code, 200)
+            # an ungated section is untouched
             self.assertEqual(self.anon.get('/api/v1/countries/').status_code, 200)
 
 

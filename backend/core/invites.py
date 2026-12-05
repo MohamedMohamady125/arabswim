@@ -11,10 +11,10 @@ and gets a link; whoever opens it creates the account that owns that page.
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.utils import timezone
 from rest_framework import permissions
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
@@ -163,8 +163,14 @@ def delete_invite(request, pk):
     return Response({'deleted': True, 'account_deleted': removed})
 
 
+class _InviteRateThrottle(AnonRateThrottle):
+    """Per-IP cap on invite-link hits to slow enumeration and sign-up spam."""
+    scope = 'invite'
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([_InviteRateThrottle])
 def open_invite(request, token):
     inv = (Invite.objects
            .select_related('academy__country', 'team__country', 'country', 'swimmer__nationality')
@@ -199,9 +205,15 @@ def open_invite(request, token):
         if existing_account(inv.kind, inv.target):
             return Response({'error': 'This page already has an account. Sign in instead.'}, status=400)
         field = Invite.TARGET_FIELD[inv.kind]
-        user = User.objects.create_user(username=email, email=email, password=password,
-                                        role=inv.kind, form_only=not inv.show_tabs,
-                                        **{field: inv.target})
+        try:
+            user = User.objects.create_user(username=email, email=email, password=password,
+                                            role=inv.kind, form_only=not inv.show_tabs,
+                                            **{field: inv.target})
+        except IntegrityError:
+            # Two sign-ups with the same email raced past the pre-check above;
+            # the DB's uniqueness won. Report it instead of a 500.
+            return Response({'errors': {'email': 'An account with this email already exists. Sign in instead.'}},
+                            status=400)
         inv.used_at = timezone.now()
         inv.used_by = user
         inv.save(update_fields=['used_at', 'used_by'])

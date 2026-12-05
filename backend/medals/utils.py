@@ -11,6 +11,8 @@ medals (result is NULL) are never touched.
 """
 from collections import defaultdict
 
+from django.db import transaction
+
 from .models import Medal
 
 _MEDAL_BY_RANK = {1: 'GOLD', 2: 'SILVER', 3: 'BRONZE'}
@@ -25,7 +27,19 @@ def recompute_medals(championship):
     """Delete and re-award all result-backed medals for a championship.
 
     Returns the number of medals awarded.
+
+    Runs inside one transaction and locks the championship row, so two
+    concurrent recomputes (e.g. a re-import racing a publish) can never both
+    delete-then-award and leave the meet with a doubled or half-built medal
+    table — the second waits for the first to commit, then rebuilds cleanly.
     """
+    from championships.models import Championship
+    with transaction.atomic():
+        Championship.objects.select_for_update().filter(pk=championship.pk).first()
+        return _recompute_medals_locked(championship)
+
+
+def _recompute_medals_locked(championship):
     Medal.objects.filter(championship=championship, result__isnull=False).delete()
 
     # Relay sheets print squad names differently from the profiles (middle

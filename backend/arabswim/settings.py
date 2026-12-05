@@ -69,6 +69,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # pre-launch: nothing on the API for visitors who are not signed in
     'core.prelaunch.PrelaunchLockMiddleware',
+    'core.feature_gate.FeatureGateMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -198,6 +199,8 @@ REST_FRAMEWORK = {
         # Tight scoped limits for credential endpoints (brute force / mass signup)
         'login': '10/minute',
         'register': '5/minute',
+        'invite': '20/minute',
+        'award_vote': '12/minute',
     },
     # CRITICAL: without this, DRF keys throttles on the whole X-Forwarded-For
     # header, so a scraper rotating that header gets a fresh bucket per request

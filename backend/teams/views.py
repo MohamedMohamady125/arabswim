@@ -87,7 +87,10 @@ class TeamViewSet(viewsets.ModelViewSet):
         # result and roster line, so it is never an owner's call.
         from core.permissions import is_admin
         if not is_admin(self.request.user):
-            for locked in ('name', 'country', 'is_national_team', 'is_academy'):
+            # 'zone' is organizational: which zone a club belongs to is Arab
+            # Swim's call, not the owner's — otherwise an owner could slot
+            # their club into any zone and skew that zone's aggregates.
+            for locked in ('name', 'country', 'is_national_team', 'is_academy', 'zone'):
                 serializer.validated_data.pop(locked, None)
         # A country picked by hand locks it against import re-stamping —
         # manual edits always win.

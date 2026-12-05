@@ -1571,7 +1571,10 @@ class SwimmerViewSet(viewsets.ModelViewSet):
         age_label = None
         age_q = None
         if birth_year:
-            age_num = date.today().year - birth_year + 1
+            # Calendar-year age (this year minus birth year), the site-wide
+            # age basis — matches the rankings page, which filters
+            # age_at_competition <= the U-number, and _age_on above.
+            age_num = date.today().year - birth_year
             # Age-group rankings are a youth feature: swimmers up to U18 get
             # their age-band rank next to Open in every scope; older swimmers
             # rank in Open only (no meaningless "U22" cards).

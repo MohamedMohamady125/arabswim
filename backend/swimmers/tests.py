@@ -514,7 +514,10 @@ class SwimmerRankingsTests(TestCase):
                          {'national': (2, 3), 'gcc': (3, 4), 'arab': (4, 5)})
         self.assertEqual({k: (v['age']['rank'], v['age']['total']) for k, v in r.items()},
                          {'national': (1, 2), 'gcc': (2, 3), 'arab': (3, 4)})
-        self.assertEqual(r['national']['age']['label'], 'U14')
+        # Calendar-year age = year - (year-13) = 13 -> U13 (matches the
+        # rankings page filter age_at_competition <= 13 and the profile's
+        # _age_on; the old code added a spurious +1 and showed U14).
+        self.assertEqual(r['national']['age']['label'], 'U13')
 
 
 class BadParamTests(TestCase):

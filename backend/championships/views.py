@@ -620,10 +620,10 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             if (result.age_at_competition is None and championship.date
                     and not sw.is_relay_team):
                 d = championship.date
+                # Calendar-year age (competition year minus birth year), the
+                # site-wide basis for age groups — never the birthday-based age.
                 if sw.date_of_birth:
-                    result.age_at_competition = d.year - sw.date_of_birth.year - (
-                        (d.month, d.day) <
-                        (sw.date_of_birth.month, sw.date_of_birth.day))
+                    result.age_at_competition = d.year - sw.date_of_birth.year
                 elif sw.birth_year:
                     result.age_at_competition = d.year - sw.birth_year
                 if result.age_at_competition is not None:
@@ -2554,6 +2554,11 @@ class ResultViewSet(viewsets.ModelViewSet):
         everywhere on the website."""
         from medals.utils import recompute_medals
         recompute_medals(result.championship)
+        # First demote any record this swim used to hold but no longer earns
+        # (time edited slower / to HC), handing the book to the real fastest
+        # swim; then promote this swim if its new time beats a standing record.
+        from records.sync import resync_result_records
+        resync_result_records(result)
         from records.auto import check_and_update_records
         check_and_update_records(result)
         if result.swimmer.nationality_changes.exists():

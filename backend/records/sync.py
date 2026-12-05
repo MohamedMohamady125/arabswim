@@ -56,6 +56,53 @@ def _fastest_eligible(record_type, event_id, pool, sex, country_id, is_relay):
             .order_by('time_centiseconds', 'championship__date', 'id').first())
 
 
+def resync_result_records(result):
+    """Repair the record books after a result's TIME is edited.
+
+    ``check_and_update_records`` only ever PROMOTES a swim into a book (a
+    faster time beats the standing record). It can't demote: if an admin edits
+    the swim that *held* a record to a slower time (or marks it HC), the Record
+    row keeps the old, now-wrong time and the book never hands itself to the
+    swim that is actually fastest.
+
+    This closes that gap for the result's OWN event: any AUTO record backed by
+    this result whose stored time no longer matches the result (or whose swim
+    is no longer a valid record swim) is dropped, and the book is re-awarded to
+    the fastest eligible swim on file (which may be this same result at its new
+    time, or another swimmer).
+
+    Derived records (relay first-leg splits, lead-in intermediates) live on a
+    different event than the result and are left untouched — ``_fastest_eligible``
+    reads Result rows and cannot rebuild a split-derived book, so deleting one
+    would lose it.
+    """
+    from django.db.models import F
+    # Own-event AUTO records backed by this result whose time drifted, or whose
+    # swim is no longer valid (edited to HC or to a non-positive time).
+    stale = Record.objects.filter(
+        result=result, event=result.event, source='AUTO').exclude(
+        time_centiseconds=result.time_centiseconds)
+    invalid = Record.objects.filter(result=result, event=result.event, source='AUTO')
+    if result.is_hc or result.time_centiseconds <= 0:
+        rows = list(invalid.select_related('event', 'swimmer'))
+    else:
+        rows = list(stale.select_related('event', 'swimmer'))
+    if not rows:
+        return
+
+    from .auto import check_and_update_records
+    reopen = set()
+    for rec in rows:
+        reopen.add((rec.record_type, rec.event_id, rec.pool, rec.swimmer.sex,
+                    rec.country_id if rec.record_type == 'NATIONAL' else None,
+                    rec.event.is_relay))
+        rec.delete()
+    for key in reopen:
+        best = _fastest_eligible(*key)
+        if best is not None:
+            check_and_update_records(best)
+
+
 def resync_swimmer_records(swimmer):
     """Bring one swimmer's automatic records in line with their results.
 

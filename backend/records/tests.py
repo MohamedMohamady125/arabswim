@@ -115,6 +115,41 @@ class SplitRecordTests(_Fixture):
                 'time_centiseconds').first().time_centiseconds, 2540)
 
 
+class StaleTimeResyncTests(_Fixture):
+    """Editing the record-holding swim to a slower time hands the book to the
+    real fastest swim instead of leaving a stale record."""
+
+    def test_slower_edit_demotes_and_reawards(self):
+        from records.sync import resync_result_records
+        other = Swimmer.objects.create(name='Rival TUN', sex='M',
+                                       nationality=self.tun, birth_year=2000)
+        rival = Result.objects.create(
+            championship=self.champ, event=self.e50, swimmer=other,
+            nationality=self.tun, time_centiseconds=2600, round_type='Finals')
+        check_and_update_records(rival)              # rival holds 26.00
+        mine = Result.objects.create(
+            championship=self.champ, event=self.e50, swimmer=self.swimmer,
+            nationality=self.tun, time_centiseconds=2500, round_type='Finals')
+        check_and_update_records(mine)               # I take it with 25.00
+        nat = Record.objects.filter(event=self.e50, record_type='NATIONAL',
+                                    pool='LCM', is_new=True)
+        self.assertEqual(nat.count(), 1)
+        self.assertEqual(nat.first().result_id, mine.id)
+
+        # Admin corrects my swim to a SLOWER 27.00 — the book must fall back
+        # to the rival's 26.00, not keep showing my old 25.00.
+        mine.time_centiseconds = 2700
+        mine.save(update_fields=['time_centiseconds'])
+        resync_result_records(mine)
+        current = Record.objects.filter(event=self.e50, record_type='NATIONAL',
+                                         pool='LCM', is_new=True).order_by('time_centiseconds').first()
+        self.assertEqual(current.result_id, rival.id)
+        self.assertEqual(current.time_centiseconds, 2600)
+        # No AUTO record anywhere still carries my stale 25.00.
+        self.assertFalse(Record.objects.filter(
+            event=self.e50, source='AUTO', time_centiseconds=2500).exists())
+
+
 class RecordListPagingTests(_Fixture):
     """The record list is read whole by the site: page size is selectable,
     the order is stable, and a national book can be narrowed to a country."""

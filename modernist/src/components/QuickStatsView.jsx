@@ -203,7 +203,7 @@ function StarMedals({ s, small = false }) {
 
 function StarCard({ s, rank }) {
   return (
-    <Link to={`/swimmers/${s.swimmer_id}`} className={`sm-card${rank === 1 ? ' sm-card-1' : ''}`}>
+    <Link to={`/swimmers/${s.swimmer_id}`} className="sm-card">
       <span className="sm-rank asw-num">{rank}</span>
       <span className="sm-photo">
         <Pic kind="person" w={160} src={s.photo} alt="" fallback={<span aria-hidden="true">{nameInitials(s.name)}</span>} />

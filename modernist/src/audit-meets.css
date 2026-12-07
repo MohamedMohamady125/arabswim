@@ -181,18 +181,12 @@ a.hr-name:hover { text-decoration: underline; }
 .sm-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .sm-card { position: relative; display: flex; gap: 14px; min-width: 0; padding: 16px; background: var(--color-bg); border: 1px solid var(--color-divider); border-top: 3px solid var(--color-accent-800); color: inherit; text-decoration: none; }
 .sm-card:hover { background: var(--color-accent-100); }
-.sm-card-1 { background: var(--color-accent-800); border-color: var(--color-accent-800); color: var(--color-bg); }
-.sm-card-1:hover { background: var(--color-accent-700); }
 .sm-rank { position: absolute; top: 0; right: 0; min-width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: var(--color-accent-800); color: var(--color-bg); font-family: var(--font-heading); font-size: 16px; font-weight: 800; }
-.sm-card-1 .sm-rank { background: var(--color-bg); color: var(--color-accent-800); }
 .sm-photo { flex: none; width: 84px; height: 104px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--color-accent-100); color: var(--color-accent-800); font-family: var(--font-heading); font-size: 26px; font-weight: 800; }
-.sm-card-1 .sm-photo { background: var(--color-accent-700); color: var(--color-bg); }
 .sm-photo img { width: 100%; height: 100%; object-fit: cover; }
 .sm-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 30px; }
 .sm-name { font-family: var(--font-heading); font-size: 17px; font-weight: 800; line-height: 1.2; color: var(--color-accent-800); overflow-wrap: anywhere; }
-.sm-card-1 .sm-name { color: var(--color-bg); }
 .sm-country { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--color-neutral-700); }
-.sm-card-1 .sm-country { color: var(--color-accent-200); }
 .sm-medals { display: inline-flex; gap: 5px; margin-top: 2px; }
 .sm-medal { min-width: 30px; height: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-heading); font-size: 14px; font-weight: 800; color: var(--wa-ink); }
 .sm-medal-gold { background: var(--wa-gold-head); }
@@ -201,9 +195,7 @@ a.hr-name:hover { text-decoration: underline; }
 .sm-medal-0 { opacity: 0.35; }
 .sm-medals-s .sm-medal { min-width: 22px; height: 20px; padding: 0 4px; font-size: 12px; }
 .sm-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; font-size: 12px; color: var(--color-neutral-700); }
-.sm-card-1 .sm-facts { color: var(--color-accent-200); }
 .sm-facts b { font-weight: 800; color: var(--color-accent-800); }
-.sm-card-1 .sm-facts b { color: var(--color-bg); }
 .sm-rec { font-size: 11px; padding: 2px 7px; }
 .sm-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin-top: 14px; }
 .sm-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--color-divider); color: inherit; text-decoration: none; min-width: 0; }
@@ -224,15 +216,25 @@ a.hr-name:hover { text-decoration: underline; }
 .am-results { max-width: 920px; margin-left: auto; margin-right: auto; }
 /* a club meet carries a Team column, so its column is wider */
 .am-results:has(.results-table thead th:nth-child(6)) { max-width: 1080px; }
-.am-resfilters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-divider); }
-.am-resfilters .field { margin: 0; min-width: 0; }
-.am-resfilters .field > label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); margin-bottom: 6px; }
-.am-resfilters .select, .am-resfilters .btn { height: 40px; min-height: 40px; }
-.am-resfilters .seg { display: inline-flex; height: 40px; }
-.am-resfilters .seg-opt { min-height: 0; height: 100%; padding: 0 16px; }
-.am-resfilters-event { flex: 1 1 220px; max-width: 320px; }
-.am-resfilters-cat { flex: 0 1 190px; }
-.am-resfilters-admin { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.am-resbar { margin-bottom: 20px; border: 1px solid var(--color-neutral-300); background: var(--color-neutral-100); }
+.am-resbar-event { display: flex; align-items: stretch; background: var(--color-surface); border-bottom: 1px solid var(--color-neutral-300); }
+.am-resbar-step { flex: none; width: 52px; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--color-accent-800); cursor: pointer; }
+.am-resbar-step:hover:not(:disabled) { background: var(--color-accent-100); }
+.am-resbar-step:disabled { color: var(--color-neutral-300); cursor: default; }
+.am-resbar-step:first-child { border-right: 1px solid var(--color-neutral-300); }
+.am-resbar-step:last-child { border-left: 1px solid var(--color-neutral-300); }
+.am-resbar-pick { flex: 1 1 auto; min-width: 0; display: flex; }
+.am-resbar-select { width: 100%; min-width: 0; height: 56px; padding: 0 44px 0 18px; border: 0; background-color: transparent; color: var(--color-accent-800); font-family: var(--font-heading); font-size: 20px; font-weight: 800; letter-spacing: -0.01em; text-overflow: ellipsis; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23102e56' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; }
+.am-resbar-select:hover { background-color: var(--color-accent-100); }
+.am-resbar-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; }
+.am-resbar-seg .seg { display: inline-flex; height: 36px; background: var(--color-surface); }
+.am-resbar-seg .seg-opt { min-height: 0; height: 100%; padding: 0 14px; }
+.am-resbar-cats { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.am-resbar-chip { height: 36px; padding: 0 12px; border: 1px solid var(--color-neutral-300); background: var(--color-surface); color: var(--color-accent-800); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.am-resbar-chip:hover { border-color: var(--color-accent-800); }
+.am-resbar-chip.on { background: var(--color-accent-800); border-color: var(--color-accent-800); color: #ffffff; }
+.am-resbar-admin { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.am-resbar-admin .btn { height: 36px; min-height: 36px; }
 .am-res-rounds .seg-opt { min-height: 36px; }
 
 .am-results .results-table { table-layout: auto; }
@@ -251,12 +253,18 @@ a.hr-name:hover { text-decoration: underline; }
 }
 @media (max-width: 760px) {
   /* phone: each control takes the full width, stacked in the order they are used */
-  .am-resfilters { gap: 12px; padding-bottom: 14px; margin-bottom: 14px; }
-  .am-resfilters .field, .am-resfilters-event, .am-resfilters-cat { flex: 1 1 100%; max-width: none; }
-  .am-resfilters .seg { display: flex; width: 100%; }
-  .am-resfilters .seg-opt { flex: 1 1 0; justify-content: center; }
-  .am-resfilters-admin { margin-left: 0; width: 100%; }
-  .am-resfilters-admin .btn { flex: 1 1 auto; }
+  .am-resbar { margin-bottom: 14px; }
+  .am-resbar-step { width: 44px; }
+  .am-resbar-select { height: 50px; font-size: 17px; padding-left: 12px; padding-right: 34px; background-position: right 12px center; }
+  .am-resbar-opts { padding: 10px; gap: 8px; }
+  .am-resbar-seg { flex: 1 1 auto; }
+  .am-resbar-seg .seg { display: flex; width: 100%; }
+  .am-resbar-seg .seg-opt { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+  /* the age groups scroll sideways on one line instead of stacking */
+  .am-resbar-cats { flex: 0 0 auto; width: calc(100% + 20px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; }
+  .am-resbar-cats::-webkit-scrollbar { display: none; }
+  .am-resbar-admin { margin-left: 0; width: 100%; }
+  .am-resbar-admin .btn { flex: 1 1 auto; }
   .am-results .results-table td { padding-top: 8px; padding-bottom: 8px; }
   .am-results .results-table th.num, .am-results .results-table td.num { width: auto; }
   .am-results .results-table th.time, .am-results .results-table td.time { width: auto; }

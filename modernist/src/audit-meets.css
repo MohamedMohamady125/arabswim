@@ -245,7 +245,7 @@ a.hr-name:hover { text-decoration: underline; }
 .am-results .results-table th.time, .am-results .results-table td.time { width: 104px; white-space: nowrap; }
 .am-results .results-table tbody tr:not(.am-res-group):hover { background: var(--color-accent-100); }
 /* the age group is a band, so each block of the table has a clear start */
-.am-results .results-table tr.am-res-group > td { padding: 10px 12px !important; background: var(--color-bg); color: var(--color-accent-800); border-top: 2px solid var(--color-accent-800); }
+.am-results .results-table tr.am-res-group > td { padding: 10px 12px !important; background: var(--color-accent-800); color: var(--color-bg); border-top: 2px solid var(--color-accent-800); }
 .am-results .results-table tr.am-res-group:not(:first-child) > td { border-top-width: 2px; }
 .am-results .results-table tbody tr.am-res-group + tr > td { border-top: 0; }
 @media (min-width: 761px) {

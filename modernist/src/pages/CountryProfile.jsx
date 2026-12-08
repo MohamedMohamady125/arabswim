@@ -282,6 +282,26 @@ function NewsTab({ countryId, countryName }) {
               </div>
             </Link>
           )
+          // Compact row for the side stack: small thumbnail + title only.
+          const renderCompact = (a) => {
+            const rtl = /[؀-ۿݐ-ݿ֐-׿]/.test(a.title || '')
+            return (
+              <Link key={a.id} className="fed-news-side-item" to={`/news/${a.id}`} style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 12, alignItems: 'stretch', background: '#fff', border: '1px solid var(--color-neutral-300)', borderRadius: 0, overflow: 'hidden', textDecoration: 'none', color: 'inherit' }}>
+                <div style={{ position: 'relative', aspectRatio: '1 / 1', overflow: 'hidden', background: 'var(--color-accent-800)' }}>
+                  {a.cover_image && <Pic kind="cover" w={192} className="news-cover-img" src={a.cover_image} style={{ position: 'relative' }} />}
+                </div>
+                <div style={{ padding: '10px 12px 10px 0', display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
+                  <div className="micro" style={{ marginBottom: 4 }}>{formatDate(a.published_at || a.created_at)}</div>
+                  <div dir={rtl ? 'rtl' : 'ltr'} style={{
+                    fontFamily: rtl ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)',
+                    fontWeight: rtl ? 700 : 800, fontSize: rtl ? 15 : 14, lineHeight: rtl ? 1.5 : 1.25,
+                    letterSpacing: rtl ? 0 : '-0.01em', color: 'var(--color-accent-800)',
+                    display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                  }}>{a.title}</div>
+                </div>
+              </Link>
+            )
+          }
           const featured = articles[0]
           const side = articles.slice(1, 5)   // up to 4 small, stacked beside the big lead
           const rest = articles.slice(5)
@@ -292,7 +312,7 @@ function NewsTab({ countryId, countryName }) {
               <div className="fed-news-top">
                 {render(featured, true)}
                 {side.length > 0 && (
-                  <div className="fed-news-side">{side.map((a) => render(a, false))}</div>
+                  <div className="fed-news-side">{side.map((a) => renderCompact(a))}</div>
                 )}
               </div>
               {rest.length > 0 && (

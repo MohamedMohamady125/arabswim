@@ -125,6 +125,14 @@ export default function Championships() {
     return out
   }, [filtered])
 
+  // Paginated flat list (replaces the year grouping/filter): N meets per page.
+  const flat = useMemo(() => filtered.map((x) => x.m), [filtered])
+  const PER_PAGE = 20
+  const [page, setPage] = useState(1)
+  useEffect(() => { setPage(1) }, [search, scope, pool, country, classification])
+  const pageCount = Math.max(1, Math.ceil(flat.length / PER_PAGE))
+  const pageItems = flat.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+
   // Featured meet: nearest upcoming, else most recent
   const featured = useMemo(() => {
     const today = new Date()
@@ -203,10 +211,6 @@ export default function Championships() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select className="select" aria-label="Year" style={{ width: 150, minWidth: 110 }} value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="">All years</option>
-          {years.map((y) => <option key={y} value={y}>{y} ({yearCounts.get(y) || 0})</option>)}
-        </select>
         {/* Von Restorff: the site is Arab swimming — surface an Arab-only scope. */}
         <Seg
           options={[{ value: 'ALL', label: 'All meets' }, { value: 'ARAB', label: 'Arab' }]}
@@ -245,21 +249,15 @@ export default function Championships() {
           </Empty>
         ))}
 
-      {groups.map((g) => (
-        <div key={g.key} className="rule-b">
-          <div className="pad" style={{ paddingBottom: 10 }}>
-            <h2 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.02em', color: 'var(--color-accent-800)' }}>
-              {g.key}
-            </h2>
-          </div>
-          {g.items.map((m, i) => {
+      <div className="rule-b">
+          {pageItems.map((m, i) => {
             const hasResults = (m.results_count ?? 0) > 0
             const md = parseMeetDate(m.date)
             const me = parseMeetDate(m.end_date) || md
             const upcoming = md && md > today
             const running = m.is_live || (!m.live_closed && md && me && md <= today && me >= today && !hasResults)
             return (
-              <div key={m.id} className={i < g.items.length - 1 ? 'hair-b' : ''}>
+              <div key={m.id} className={i < pageItems.length - 1 ? 'hair-b' : ''}>
                 {/* the whole row IS the link — no expander, no extra chrome */}
                 <Link
                   to={`/meets/${m.id}`}
@@ -314,20 +312,16 @@ export default function Championships() {
               </div>
             )
           })}
-        </div>
-      ))}
+      </div>
 
-      {/* Peak-End / Goal-Gradient: the list ends with where to go next rather
-          than just stopping. */}
-      {!failed && otherYears.length > 0 && (
-        <div className="pad" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <span className="kicker" style={{ marginRight: 4 }}>Other years</span>
-          {otherYears.map((y) => (
-            <button key={y} type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setYearChoice(y); window.scrollTo({ top: 0 }) }}>
-              {y} <span className="asw-num" style={{ marginLeft: 6, color: 'var(--color-neutral-700)' }}>{yearCounts.get(y) || 0}</span>
-            </button>
-          ))}
-          <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setYearChoice(''); window.scrollTo({ top: 0 }) }}>All years</button>
+      {/* Goal-Gradient: paginate the flat list instead of grouping by year. */}
+      {!failed && pageCount > 1 && (
+        <div className="pad" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} disabled={page <= 1}
+            onClick={() => { setPage((p) => Math.max(1, p - 1)); window.scrollTo({ top: 0 }) }}>← Prev</button>
+          <span className="micro">Page <b className="asw-num">{page}</b> of <b className="asw-num">{pageCount}</b></span>
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} disabled={page >= pageCount}
+            onClick={() => { setPage((p) => Math.min(pageCount, p + 1)); window.scrollTo({ top: 0 }) }}>Next →</button>
         </div>
       )}
     </div>

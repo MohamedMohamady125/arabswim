@@ -2341,8 +2341,6 @@ export default function CountryProfile({ arabFed = false }) {
         const secTitle = (text) => (
           <h3 className="m-sectitle prof-h">{text}</h3>
         )
-        // Cognitive Load: no news → one quiet placeholder row, not four
-        const newsItems = ovNews.length > 0 ? ovNews : [null]
         return (
           <div className="m-pad" style={{ padding: '0 32px 32px' }}>
             {/* News + events left, compact highlights sidebar right. Natural
@@ -2350,48 +2348,51 @@ export default function CountryProfile({ arabFed = false }) {
             <div className="m-col1" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: 24, alignItems: 'start', paddingTop: 18 }}>
               <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               {secTitle('Latest News')}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {newsItems.map((a, i) => {
-                    const inner = (
-                      <>
-                        <div style={{ width: 128, aspectRatio: '16 / 9', borderRadius: 0, overflow: 'hidden', flex: 'none', background: a?.cover_image ? 'var(--color-accent-800)' : 'var(--color-neutral-400)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, color: 'var(--color-neutral-700)' }}>
-                          {a?.cover_image
-                            ? <Pic kind="cover" w={128} className="news-cover-img" src={a.cover_image} />
-                            : <Camera size={22} aria-hidden="true" />}
-                        </div>
-                        <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, textAlign: 'left' }}>
-                          <div style={{ fontSize: 12, color: 'var(--color-neutral-700)', fontWeight: 700, textTransform: a ? 'none' : 'uppercase', letterSpacing: a ? 0 : '0.08em' }}>{a ? usDate(a.published_at || a.created_at) : 'No news yet'}</div>
-                          {(() => {
-                            const rtl = /[\u0600-\u06FF\u0750-\u077F\u0590-\u05FF]/.test(a?.title || '')
-                            return (
-                              <div dir={rtl ? 'rtl' : 'ltr'} style={{
-                                fontFamily: rtl ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)',
-                                fontWeight: rtl ? 700 : 800,
-                                fontSize: rtl ? 16 : 15,
-                                lineHeight: rtl ? 1.55 : 1.3,
-                                letterSpacing: rtl ? 0 : '-0.01em',
-                                color: 'var(--color-accent-800)',
-                                overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                              }}>{a ? a.title : 'Federation news will appear here'}</div>
-                            )
-                          })()}
-                          {/* dead affordance on "Coming soon" placeholders — only real articles get it */}
-                          {a && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ fontSize: 12, color: 'var(--color-accent-800)', fontWeight: 700 }}>Read more</span>
-                              <span style={{ color: 'var(--color-accent-800)', fontWeight: 800 }}>→</span>
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )
-                    // compact horizontal news row: thumbnail + headline
-                    const cardStyle = { display: 'flex', gap: 16, alignItems: 'center', padding: 10, borderRadius: 0, background: 'var(--color-neutral-100)', border: '1px solid var(--color-divider)', textDecoration: 'none' }
-                    return a
-                      ? <Link key={a.id} to={`/news/${a.id}`} style={cardStyle}>{inner}</Link>
-                      : <div key={`ph-${i}`} style={cardStyle}>{inner}</div>
-                  })}
-                </div>
+              {(() => {
+                const rtlOf = (t) => /[؀-ۿݐ-ݿ֐-׿]/.test(t || '')
+                const bigCard = (a) => (
+                  <Link to={`/news/${a.id}`} style={{ display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid var(--color-divider)', borderTop: '3px solid var(--color-box-top)', textDecoration: 'none', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', background: a.cover_image ? 'var(--color-accent-800)' : 'var(--color-neutral-400)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-neutral-700)', flex: 'none' }}>
+                      {a.cover_image ? <Pic kind="cover" w={640} className="news-cover-img" src={a.cover_image} /> : <Camera size={28} aria-hidden="true" />}
+                    </div>
+                    <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: 12, color: 'var(--color-neutral-700)', fontWeight: 700 }}>{usDate(a.published_at || a.created_at)}</div>
+                      <div dir={rtlOf(a.title) ? 'rtl' : 'ltr'} style={{ fontFamily: rtlOf(a.title) ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)', fontWeight: rtlOf(a.title) ? 700 : 800, fontSize: rtlOf(a.title) ? 20 : 19, lineHeight: 1.25, letterSpacing: rtlOf(a.title) ? 0 : '-0.015em', color: 'var(--color-accent-800)' }}>{a.title}</div>
+                      <div dir={rtlOf(a.body) ? 'rtl' : 'ltr'} style={{ fontSize: 13, color: 'var(--color-neutral-700)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{(a.body || '').replace(/<[^>]+>/g, '').slice(0, 140)}{(a.body || '').length > 140 ? '…' : ''}</div>
+                    </div>
+                  </Link>
+                )
+                const compactRow = (a) => (
+                  <Link key={a.id} to={`/news/${a.id}`} style={{ display: 'grid', gridTemplateColumns: '84px 1fr', gap: 12, alignItems: 'stretch', background: '#fff', border: '1px solid var(--color-divider)', textDecoration: 'none', minHeight: 72, overflow: 'hidden' }}>
+                    <div style={{ aspectRatio: '1 / 1', overflow: 'hidden', background: a.cover_image ? 'var(--color-accent-800)' : 'var(--color-neutral-400)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-neutral-700)' }}>
+                      {a.cover_image ? <Pic kind="cover" w={168} className="news-cover-img" src={a.cover_image} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Camera size={18} aria-hidden="true" />}
+                    </div>
+                    <div style={{ padding: '8px 12px 8px 0', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, minWidth: 0 }}>
+                      <div style={{ fontSize: 11, color: 'var(--color-neutral-700)', fontWeight: 700 }}>{usDate(a.published_at || a.created_at)}</div>
+                      <div dir={rtlOf(a.title) ? 'rtl' : 'ltr'} style={{ fontFamily: rtlOf(a.title) ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)', fontWeight: rtlOf(a.title) ? 700 : 800, fontSize: rtlOf(a.title) ? 15 : 14, lineHeight: 1.3, letterSpacing: rtlOf(a.title) ? 0 : '-0.01em', color: 'var(--color-accent-800)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.title}</div>
+                    </div>
+                  </Link>
+                )
+                if (ovNews.length === 0) {
+                  return (
+                    <div style={{ display: 'flex', gap: 16, alignItems: 'center', padding: 10, background: 'var(--color-neutral-100)', border: '1px solid var(--color-divider)' }}>
+                      <div style={{ width: 84, aspectRatio: '1 / 1', flex: 'none', background: 'var(--color-neutral-400)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={20} aria-hidden="true" /></div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div style={{ fontSize: 12, color: 'var(--color-neutral-700)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>No news yet</div>
+                        <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 15, color: 'var(--color-accent-800)' }}>Federation news will appear here</div>
+                      </div>
+                    </div>
+                  )
+                }
+                const featured = ovNews[0]
+                const side = ovNews.slice(1, 4)
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {bigCard(featured)}
+                    {side.map((a) => compactRow(a))}
+                  </div>
+                )
+              })()}
 
                 {/* Current + Upcoming Events — fills the gap below the news cards */}
                 {(() => {

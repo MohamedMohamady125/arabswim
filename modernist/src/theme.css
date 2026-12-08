@@ -1651,10 +1651,13 @@ button.lv-res-name:hover, button.lv-pod-name:hover, .lv-res-legs button:hover { 
 
 /* Federation News tab: one big lead story on the left, up to four smaller
    stories stacked beside it; the rest flow in the grid below. */
-.fed-news-top { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; }
-.fed-news-side { display: grid; gap: 16px; align-content: start; }
-.fed-news-card-big .fed-news-img { aspect-ratio: 4 / 3; }
-.fed-news-side .fed-news-card .fed-news-img { aspect-ratio: 16 / 9; }
+/* 1 big lead + a stack of compact rows that together match its height */
+.fed-news-top { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: stretch; }
+.fed-news-side { display: grid; gap: 12px; grid-auto-rows: 1fr; }
+.fed-news-card-big .fed-news-img { aspect-ratio: 16 / 10; }
+.fed-news-side-item { min-height: 76px; }
+.fed-news-side-item .news-cover-img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 900px) {
-  .fed-news-top { grid-template-columns: 1fr; }
+  .fed-news-top { grid-template-columns: 1fr; align-items: start; }
+  .fed-news-side { grid-auto-rows: auto; }
 }

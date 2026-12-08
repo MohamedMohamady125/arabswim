@@ -581,8 +581,10 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             show_all_rounds = request.query_params.get('all_rounds')
             round_type_filter = request.query_params.get('round_type')
             results = championship.results.select_related('swimmer', 'swimmer__nationality', 'nationality', 'event')
-            if _wants_arab(request):
-                results = results.filter(_arab_result_q())
+            # NB: do NOT drop non-Arab rows for the "Arab only" toggle here —
+            # the results table computes each swimmer's competition place from
+            # the full field, so the frontend hides foreign rows client-side to
+            # keep Arab swimmers' real placings (4th stays 4th, not renumbered).
             if event_id:
                 results = results.filter(event_id=event_id)
             if gender:

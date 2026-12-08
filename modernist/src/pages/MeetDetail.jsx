@@ -717,7 +717,7 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
     const seq = ++loadSeq.current
     setLoading(true)
     setLoadFailed(false)
-    getChampionshipResults(meetId, { event: eventId, gender, all_rounds: true, ...(arabOnly ? { arab: 1 } : {}) })
+    getChampionshipResults(meetId, { event: eventId, gender, all_rounds: true })
       .then((res) => {
         if (seq !== loadSeq.current) return
         const data = list(res.data)
@@ -744,7 +744,14 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
       .finally(() => { if (seq === loadSeq.current) setLoading(false) })
   }
 
-  useEffect(() => { loadResults() }, [meetId, eventKey, arabOnly]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadResults() }, [meetId, eventKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Arab only" is a display filter here (not a fetch filter): the full field
+  // is loaded so competition places stay real, and foreign rows are hidden.
+  const rowIsArab = (r) => {
+    const reg = r.nationality_detail?.region || r.swimmer_detail?.nationality_detail?.region
+    return reg === 'ARAB' || reg === 'GCC'
+  }
 
   // categories present in this event, ordered by first appearance in the data
   // (which mirrors the original imported file order via ascending result id)
@@ -963,6 +970,9 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
   }
 
   const renderRow = (r, arr) => {
+    // Arab-only view: skip foreign rows but keep `arr` (the full field) intact
+    // so the ranks below are computed against everyone — a 4th place stays 4th.
+    if (arabOnly && !rowIsArab(r)) return null
     // competition ranking: prefer the source placement (original_rank) so a
     // partially-imported meet (e.g. only one Arab swimmer present) shows his
     // real place, not "1st of the rows we have"; tied times share a rank

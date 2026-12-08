@@ -23,7 +23,7 @@ function ClubLogo({ logo, name, size = 24 }) {
   }
   if (logo && !failed) {
     return (
-      <Pic kind="logo" w={96} src={logo} width={size} height={size}
+      <Pic kind="logo" round w={96} src={logo} width={size} height={size}
         onError={() => setFailed(true)}
         style={{ ...base, background: '#fff' }} />
     )

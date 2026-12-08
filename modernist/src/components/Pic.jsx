@@ -43,19 +43,21 @@ export const SWIMMER_PHOTO_NOTE = 'After upload the background is replaced with 
  *   fill      — false when CSS or style sizes the image itself (a lightbox,
  *               a logo strip); default stretches it over its parent box
  *   fallback  — what to draw when there is no image or it fails to load
+ *   round     — the slot is a circle: the server sizes the artwork to fill it
+ *               exactly (logos), so it is drawn edge to edge with no inset
  *   eager     — load immediately (above-the-fold hero); default is lazy
  * Fills its parent (100% x 100%) unless style says otherwise.
  * Postel's Law: a missing, broken or oddly shaped file never breaks the slot.
  */
 const SIZES = [64, 128, 256, 384, 512, 768, 1024, 1600] // = WIDTHS in backend/core/images.py
 
-export default function Pic({ kind = 'person', src, w = 160, alt = '', fallback = null, eager = false, fill = true, onError, style, ...rest }) {
+export default function Pic({ kind = 'person', src, w = 160, alt = '', fallback = null, eager = false, fill = true, round = false, onError, style, ...rest }) {
   // 0 = sized copy, 1 = original file, 2 = nothing loads
   const [stage, setStage] = useState(0)
   useEffect(() => { setStage(0) }, [src])
   const k = IMAGE_KINDS[kind] || IMAGE_KINDS.person
   if (!src || stage === 2) return fallback
-  const opts = { trim: !!k.trim }
+  const opts = { trim: !!k.trim, circle: round && !!k.trim }
   const sized = imgUrl(src, w, opts)
   const original = mediaUrl(src)
   const useSized = stage === 0 && sized !== original
@@ -77,7 +79,7 @@ export default function Pic({ kind = 'person', src, w = 160, alt = '', fallback 
         if (onError) onError(e)
       }}
       // a slot that sets its own aspect-ratio gets its height from that, not from the parent
-      style={{ display: 'block', ...(fill ? { width: '100%', ...(style?.aspectRatio ? null : { height: '100%' }) } : null), ...(k.pad && fill && style?.width == null ? { padding: k.pad, boxSizing: 'border-box' } : null), objectFit: k.fit, objectPosition: k.position, ...(k.bg ? { backgroundColor: k.bg } : null), ...style }}
+      style={{ display: 'block', ...(fill ? { width: '100%', ...(style?.aspectRatio ? null : { height: '100%' }) } : null), ...(k.pad && fill && style?.width == null && !(round && useSized) ? { padding: k.pad, boxSizing: 'border-box' } : null), objectFit: k.fit, objectPosition: k.position, ...(k.bg ? { backgroundColor: k.bg } : null), ...style }}
       {...rest}
     />
   )

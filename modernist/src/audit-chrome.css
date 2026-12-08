@@ -38,7 +38,7 @@
 .asw-partner-pill { width: 132px; height: 88px; padding: 12px; box-sizing: border-box; border-radius: 0; background: var(--color-bg); }
 .asw-partner-logo { max-width: 100%; max-height: 100%; }
 /* the 404 page shows no sponsor wall (the router, not Partners, knows it is a 404) */
-.shell:has(.content-notfound) .asw-partners { display: none; }
+.shell:has(.content-notfound) .asw-partners, .shell:has(.content-notfound) .pt-band { display: none; }
 
 /* ── 404 quick links ──────────────────────────────────────────────────── */
 /* tiles span the container (the grid used to stop at 980px) */
@@ -169,3 +169,21 @@
   font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-md);
 }
 @media print { .asw-visitor-exit { display: none; } }
+
+/* ── Partners band: a centred label between hairlines, logos at one height ── */
+.pt-band { padding: 44px 32px 48px; background: var(--color-surface); border-top: 1px solid var(--color-divider); }
+.pt-head { display: flex; align-items: center; gap: 20px; max-width: 1100px; margin: 0 auto 28px; }
+.pt-head::before, .pt-head::after { content: ""; flex: 1 1 0; height: 1px; background: var(--color-neutral-300); }
+.pt-head > span { font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--color-neutral-700); }
+.pt-logos { list-style: none; margin: 0 auto; padding: 0; max-width: 1100px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px 64px; }
+.pt-logo { display: flex; align-items: center; justify-content: center; height: 64px; opacity: 0.92; transition: opacity 0.15s ease, transform 0.15s ease; }
+.pt-logo img { display: block; height: 100%; width: auto; max-width: 200px; object-fit: contain; }
+a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2px); }
+@media (max-width: 760px) {
+  .pt-band { padding: 30px 16px 34px; }
+  .pt-head { gap: 14px; margin-bottom: 22px; }
+  .pt-logos { gap: 22px 36px; }
+  .pt-logo { height: 48px; }
+  .pt-logo img { max-width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { .pt-logo { transition: none; } }

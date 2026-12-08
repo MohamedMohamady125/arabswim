@@ -125,7 +125,7 @@ export default function AcademyProfile() {
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             border: '1px solid var(--color-divider)',
           }}>
-            <Pic kind="logo" w={160} eager src={a.logo} fallback={(
+            <Pic kind="logo" round w={160} eager src={a.logo} fallback={(
               <span className="ap-initials-fill" style={{ fontSize: 40 }}>
                 {acronym(a.name) || '?'}
               </span>

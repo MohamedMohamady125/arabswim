@@ -26,11 +26,11 @@ function AcademyLogo({ logo, name, size = 52 }) {
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
-      background: 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
+      background: logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {/* no logo, or one that fails to load: the initials, never an empty circle */}
-      <Pic kind="logo" w={96} src={logo} fallback={<span className="ap-initials-fill" style={{ fontSize: 16 }}>{acronym(name) || '?'}</span>} />
+      <Pic kind="logo" round w={96} src={logo} fallback={<span className="ap-initials-fill" style={{ fontSize: 16 }}>{acronym(name) || '?'}</span>} />
     </span>
   )
 }

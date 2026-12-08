@@ -268,7 +268,7 @@ function ProgramRow({ item, meetId, meet, board, last, grouped = false }) {
   const inner = (
     <div className={`lv-row is-${st.state}${last ? ' last' : ''}${open ? ' open' : ''}`}>
       <div className="lv-row-main">
-        <span className="lv-row-title">{grouped ? (displayCategory(item.age_category) || 'Open') : item.event_name}</span>
+        <span className="lv-row-title">{grouped ? (displayCategory(item.age_category) || (meet?.meet_category === 'AGE_GROUP' ? 'All ages' : 'Open')) : item.event_name}</span>
         {!grouped && <span className="lv-row-gender" style={{ background: g.bg, color: g.color }}>{g.label}</span>}
         {!grouped && item.age_category && <span className="lv-row-cat">{displayCategory(item.age_category)}</span>}
         {item.session && <span className="lv-row-round">{SESSION_LABEL[item.session]}</span>}
@@ -476,7 +476,7 @@ function MedalGlance({ rows, clubRows, isNational, onOpen }) {
 /* Small club logo / initials badge for club medal rows */
 function ClubBadge({ logo, name, size = 22 }) {
   if (logo) {
-    return <Pic kind="logo" w={96} src={logo} style={{ width: size, height: size, minWidth: size, borderRadius: '50%', background: '#fff', border: '1px solid var(--color-neutral-200)' }} />
+    return <Pic kind="logo" round w={96} src={logo} style={{ width: size, height: size, minWidth: size, borderRadius: '50%', background: '#fff', border: '1px solid var(--color-neutral-200)' }} />
   }
   const initials = nameInitials(name)
   return (

@@ -19,8 +19,6 @@ const DEFAULT_PARTNERS = [
 // sign-up forms carry no sponsor wall. The 404 page is hidden in CSS
 // (audit-chrome.css), because only the router knows that no route matched.
 const HIDDEN_ON = /^\/(admin|import|reports|login|register|join)(\/|$)/
-// below this a marquee has nothing to scroll: it only repeats the same logos
-const MARQUEE_MIN = 6
 
 export default function Partners() {
   const [partners, setPartners] = useState([])
@@ -39,59 +37,32 @@ export default function Partners() {
   }, [])
 
   const shown = partners.length > 0 ? partners : DEFAULT_PARTNERS
-  const marquee = shown.length >= MARQUEE_MIN
-
-  const pillFor = (p, dupe) => {
-    const img = p.logo ? (
-      p.local ? (
-        // bundled with the site, not an upload
-        <img src={p.logo} alt={dupe ? '' : p.name} title={p.name} loading="lazy" className="asw-partner-logo" />
-      ) : (
-        <Pic kind="sponsor" w={128} fill={false} src={p.logo} alt={dupe ? '' : p.name} title={p.name} className="asw-partner-logo" />
-      )
-    ) : (
-      <span className="asw-partner-mark" title={p.name}>
-        {p.icon}
-        <span>{p.bold}<span className="asw-partner-mark-lt">{p.light}</span></span>
-      </span>
-    )
-    return p.website ? (
-      <a
-        key={dupe ? `d-${p.id}` : p.id}
-        href={p.website}
-        target="_blank"
-        rel="noreferrer"
-        className="asw-partner-pill"
-        aria-label={p.name}
-        tabIndex={dupe ? -1 : undefined}
-      >
-        {img}
-      </a>
-    ) : (
-      <span key={dupe ? `d-${p.id}` : p.id} className="asw-partner-pill">{img}</span>
-    )
-  }
 
   if (HIDDEN_ON.test(pathname)) return null
 
+  // One quiet band, as federation sites carry their partners: a centred label
+  // between two hairlines, then the logos themselves at one height, with no
+  // tiles or frames round them (Similarity; the logos are the content).
   return (
-    <section className="rule-t asw-partners" aria-label="Partners">
-      <span className="asw-partners-label">Our Partners</span>
-      {/* Proximity: a handful of partners sit together beside the label; only a full wall spreads across */}
-      <div className={`asw-partners-row${shown.length < 5 ? ' few' : ''}${marquee ? '' : ' static'}`}>
-        {/* With six or more partners the phone track auto-scrolls as an endless
-            marquee (second copy makes the loop seamless); on desktop both
-            wrappers flatten away (display:contents) and the duplicate set is
-            hidden. Fewer partners sit in a still, centred row with no copy. */}
-        <div className="asw-partners-track" style={{ '--partner-count': shown.length }}>
-          <div className="asw-partners-half">{shown.map((p) => pillFor(p, false))}</div>
-          {marquee && (
-            <div className="asw-partners-half asw-partner-dupe" aria-hidden="true">
-              {shown.map((p) => pillFor(p, true))}
-            </div>
-          )}
-        </div>
-      </div>
+    <section className="pt-band" aria-label="Partners">
+      <div className="pt-head"><span>Our Partners</span></div>
+      <ul className="pt-logos">
+        {shown.map((p) => {
+          const img = p.local ? (
+            // bundled with the site, not an upload
+            <img src={p.logo} alt={p.name} title={p.name} loading="lazy" />
+          ) : (
+            <Pic kind="sponsor" w={256} fill={false} src={p.logo} alt={p.name} title={p.name} />
+          )
+          return (
+            <li key={p.id}>
+              {p.website
+                ? <a className="pt-logo" href={p.website} target="_blank" rel="noreferrer" aria-label={p.name}>{img}</a>
+                : <span className="pt-logo">{img}</span>}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

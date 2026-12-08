@@ -572,11 +572,11 @@ export default function Teams() {
                 )}
                 <span style={{
                   width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
-                  background: 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
+                  background: t.logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   {t.logo ? (
-                    <Pic kind="logo" w={96} src={t.logo} fallback={<span className="ap-initials-fill" style={{ fontSize: 16 }}>{acronym(t.name)}</span>} />
+                    <Pic kind="logo" round w={96} src={t.logo} fallback={<span className="ap-initials-fill" style={{ fontSize: 16 }}>{acronym(t.name)}</span>} />
                   ) : (
                     <span className="ap-initials-fill" style={{ fontSize: 16 }}>{acronym(t.name)}</span>
                   )}

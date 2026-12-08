@@ -2359,43 +2359,9 @@ export default function CountryProfile({ arabFed = false }) {
                   )
                 })()}
 
-                {/* Compact data widgets under the events */}
-                {(() => {
-                  const panel = { borderRadius: 0, background: 'var(--color-neutral-100)', border: '1px solid var(--color-divider)', padding: '16px 20px', display: 'flex', flexDirection: 'column' }
-                  const kick = { fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)', marginBottom: 8 }
-                  const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', fontSize: 14, borderBottom: '1px solid var(--color-accent-100)' }
-                  const tally = (medalBoxes || []).filter((m) => (m.total || 0) > 0 && isIntl(m.name)).slice(0, 6)
-                  const deco = [...(profile.top_medalists_international || [])]
-                    .sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || nameTie(a, b)).slice(0, 6)
-                  return (
-                    <div className="m-col1" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 14, alignItems: 'start' }}>
-                      <div style={panel}>
-                        <div style={{ ...kick, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                          <span>International Medal Tally</span>
-                          {/* Law of Similarity: the summary leads to its detail, like every other card */}
-                          {tally.length > 0 && visibleTabs.some((t) => t.value === 'medals') && (
-                            <button type="button" className="btn btn-ghost" style={{ fontSize: 12, minHeight: 32, textTransform: 'none', letterSpacing: 0 }} onClick={() => setTab('medals')}>All medals →</button>
-                          )}
-                        </div>
-                        {tally.length === 0 ? <div style={hSub}>Medals will appear here</div> : tally.map((m) => (
-                          <div key={m.name} style={row}>
-                            <span style={{ fontWeight: 700, color: 'var(--color-accent-800)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
-                            <GSB gold={m.gold} silver={m.silver} bronze={m.bronze} size={13} />
-                          </div>
-                        ))}
-                      </div>
-                      <div style={panel}>
-                        <div style={kick}>Most Decorated · International</div>
-                        {deco.length === 0 ? <div style={hSub}>Swimmers will appear here</div> : deco.map((s, i) => (
-                          <div key={`${s.name}-${i}`} style={row}>
-                            <span style={{ fontWeight: 700, color: 'var(--color-accent-800)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{s.id ? <SwimmerLink id={s.id} name={s.name} /> : s.name}</span>
-                            <span className="asw-num" style={{ fontWeight: 800, flex: 'none' }}>{s.total ?? ((s.gold || 0) + (s.silver || 0) + (s.bronze || 0))} {(s.total ?? 0) === 1 ? 'medal' : 'medals'}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })()}
+                {/* International Medal Tally and Most Decorated · International
+                    moved to the Statistics tab (they already live there) to keep
+                    the Overview focused. */}
               </div>
 
               {/* RIGHT: Highlight cards — random 4 from a pool of ~11 ideas,

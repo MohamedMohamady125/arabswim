@@ -47,6 +47,7 @@ export const FEATURE_GROUPS = [
       ['fed.tab.qualifying', 'Qualifying'],
       ['fed.tab.clubs', 'Clubs'],
       ['fed.tab.academies', 'Academies'],
+      ['fed.tab.zones', 'Zones'],
       ['fed.tab.compare', 'Compare'],
       ['fed.tab.prediction', 'Prediction'],
       ['fed.tab.multimedia', 'Multimedia'],

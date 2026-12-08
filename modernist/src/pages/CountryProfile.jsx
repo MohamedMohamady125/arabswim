@@ -9,6 +9,7 @@ import { getQualifyingStandards, getQualifyingStandard, getQualifiedSwimmers } f
 import { getPredictions } from '../api/predictions'
 import { getAlbums } from '../api/media'
 import { getBoardMembers, createBoardMember, updateBoardMember, deleteBoardMember, getTeams } from '../api/teams'
+import { getZones } from '../api/zones'
 import { CropUpload } from '../components/ImageCropper'
 import { FederationSquad } from '../components/RosterGrid'
 import { useAuth } from '../context/AuthContext'
@@ -200,6 +201,7 @@ const TABS = [
   { value: 'qualifying', label: 'Qualifying' },
   { value: 'clubs', label: 'Clubs' },
   { value: 'academies', label: 'Academies' },
+  { value: 'zones', label: 'Zones' },
   { value: 'compare', label: 'Compare' },
   { value: 'prediction', label: 'Prediction' },
   { value: 'multimedia', label: 'Multimedia' },
@@ -441,6 +443,67 @@ function ClubsTab({ countryId }) {
                 {t.swimmers_count > 0 && (
                   <span className="text-muted" style={{ fontSize: 12 }}>
                     {t.swimmers_count} swimmer{t.swimmers_count === 1 ? '' : 's'}
+                  </span>
+                )}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ZonesTab({ countryId }) {
+  const [zones, setZones] = useState([])
+  const [loading, setLoading] = useState(true)
+  const load = useRetry()
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    getZones({ country: countryId })
+      .then((r) => {
+        if (!alive) return
+        const all = Array.isArray(r.data) ? r.data : r.data?.results || []
+        setZones(all.sort((a, b) => (b.clubs_count || 0) - (a.clubs_count || 0) || a.name.localeCompare(b.name)))
+      })
+      .catch(() => { if (alive) { setZones([]); load.fail() } })
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [countryId, load.tryKey])
+
+  if (loading) return <Loading label="Loading zones" />
+  if (load.failed) return <LoadFailed what="zones" onRetry={load.retry} />
+  return (
+    <div className="pad-lg">
+      <SectHead title="Zones" />
+      {zones.length === 0 ? <Empty label="No zones registered" hint="Regional zones of this federation will be listed here." /> : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 16 }}>
+          {zones.map((z) => (
+            <Link key={z.id} to={`/zones/${z.id}`} style={{
+              display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px',
+              background: '#fff', borderTop: '3px solid var(--color-box-top)',
+              border: '1px solid var(--color-divider)', color: 'inherit', textDecoration: 'none',
+            }}>
+              <span style={{
+                width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
+                background: z.logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                {z.logo ? (
+                  <Pic kind="logo" round w={96} src={z.logo} />
+                ) : (
+                  <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>
+                    {z.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+                  </span>
+                )}
+              </span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-accent-800)', display: 'block', lineHeight: 1.3 }}>{z.name}</span>
+                {z.clubs_count > 0 && (
+                  <span className="text-muted" style={{ fontSize: 12 }}>
+                    {z.clubs_count} club{z.clubs_count === 1 ? '' : 's'}
                   </span>
                 )}
               </span>
@@ -2718,6 +2781,7 @@ export default function CountryProfile({ arabFed = false }) {
 
       {/* ===== CLUBS ===== */}
       {tab === 'clubs' && <ClubsTab countryId={id} />}
+      {tab === 'zones' && <ZonesTab countryId={id} />}
 
       {/* ===== ACADEMIES ===== */}
       {tab === 'academies' && <AcademiesTab countryId={id} />}

@@ -80,7 +80,6 @@ const NAV = [
       ['Swimmers', '/swimmers'],
       ['Clubs', '/teams'],
       ['Academies', '/academies'],
-      ['Zones', '/zones'],
       ['Coaches', '/coaches'],
       ['Referees', '/referees'],
       ['Compare', '/compare'],

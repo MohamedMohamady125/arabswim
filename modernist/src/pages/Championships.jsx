@@ -33,6 +33,7 @@ export default function Championships() {
   // null = "latest year" default, '' = all years, otherwise the chosen year.
   const [yearChoice, setYearChoice] = useState(null)
   const [pool, setPool] = useState('ALL')
+  const [scope, setScope] = useState('ALL') // ALL | ARAB — Arab swimming is the site's focus
   const [country, setCountry] = useState('')
   const [classification, setClassification] = useState('')
 
@@ -101,13 +102,14 @@ export default function Championships() {
           if (!words.every((w) => hay.includes(w))) return false
         }
         if (year && (!d || d.getFullYear() !== +year)) return false
+        if (scope === 'ARAB' && !['ARAB', 'GCC'].includes(m.country_detail?.region)) return false
         if (pool !== 'ALL' && m.pool !== pool) return false
         if (country && String(m.country) !== String(country)) return false
         if (classification && String(m.classification) !== String(classification)) return false
         return true
       })
       .sort((a, b) => (b.d?.getTime() || 0) - (a.d?.getTime() || 0))
-  }, [meets, search, year, pool, country, classification])
+  }, [meets, search, year, scope, pool, country, classification])
 
   const groups = useMemo(() => {
     const out = []
@@ -136,8 +138,8 @@ export default function Championships() {
     return past[0] ? { ...past[0], isUpcoming: false } : null
   }, [meets])
 
-  const clearFilters = () => { setSearch(''); setYearChoice(null); setCountry(''); setClassification(''); setPool('ALL') }
-  const filtersActive = !!(search || yearChoice !== null || country || classification || pool !== 'ALL')
+  const clearFilters = () => { setSearch(''); setYearChoice(null); setCountry(''); setClassification(''); setPool('ALL'); setScope('ALL') }
+  const filtersActive = !!(search || yearChoice !== null || country || classification || pool !== 'ALL' || scope !== 'ALL')
 
   // Per-year totals for the year picker and the "earlier years" links at the end.
   const yearCounts = useMemo(() => {
@@ -205,6 +207,12 @@ export default function Championships() {
           <option value="">All years</option>
           {years.map((y) => <option key={y} value={y}>{y} ({yearCounts.get(y) || 0})</option>)}
         </select>
+        {/* Von Restorff: the site is Arab swimming — surface an Arab-only scope. */}
+        <Seg
+          options={[{ value: 'ALL', label: 'All meets' }, { value: 'ARAB', label: 'Arab' }]}
+          value={scope}
+          onChange={setScope}
+        />
         <Seg
           options={[{ value: 'ALL', label: 'All pools' }, { value: 'LCM', label: '50m' }, { value: 'SCM', label: '25m' }]}
           value={pool}

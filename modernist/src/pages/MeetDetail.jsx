@@ -3520,7 +3520,9 @@ function isWithinLiveWindow(meet) {
   const end = new Date((meet.end_date || meet.date) + 'T00:00:00')
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false
   const now = Date.now()
-  return now >= start.getTime() - 86400000 && now <= end.getTime() + 3 * 86400000
+  // Open from the day before the meet through the end of its LAST day; the
+  // session-upload panel disappears on its own once the final day is over.
+  return now >= start.getTime() - 86400000 && now <= end.getTime() + 86400000
 }
 
 function LivePanel({ meet, onFinished }) {
@@ -3803,7 +3805,7 @@ export default function MeetDetail() {
 
       {comparing && <CompareMeetsModal meet={meet} onClose={() => { setComparing(false); if (rawTab === 'compare') setTab('statistics') }} />}
 
-      {isAdmin && (meet.is_live || isWithinLiveWindow(meet)) && (
+      {isAdmin && isWithinLiveWindow(meet) && (
         <LivePanel meet={meet} onFinished={() => {
           setMeet({ ...meet, is_live: false, live_closed: true })
           refreshStats()

@@ -249,9 +249,10 @@ function NewsTab({ countryId, countryName }) {
     <div className="pad-lg">
       <TabHeading title={`${countryName} News`} />
       {articles.length === 0 ? <Empty label="No news articles yet" hint="News about this federation will appear here once published." /> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
-          {articles.map((a) => (
-            <Link key={a.id} className="fed-news-card" to={`/news/${a.id}`} style={{ background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)', borderRadius: 0, overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column',  }}>
+        <>
+          {(() => {
+          const render = (a, big) => (
+            <Link key={a.id} className={big ? 'fed-news-card fed-news-card-big' : 'fed-news-card'} to={`/news/${a.id}`} style={{ background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)', borderRadius: 0, overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column',  }}>
               <div className="fed-news-img" style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', background: 'var(--color-accent-800)', flex: 'none' }}>
                 {a.cover_image && (
                   <>
@@ -278,8 +279,29 @@ function NewsTab({ countryId, countryName }) {
                 <span style={{ marginTop: 'auto', color: 'var(--color-accent-800)', fontWeight: 700, fontSize: 13 }}>Read more →</span>
               </div>
             </Link>
-          ))}
-        </div>
+          )
+          const featured = articles[0]
+          const side = articles.slice(1, 5)   // up to 4 small, stacked beside the big lead
+          const rest = articles.slice(5)
+          return (
+            <>
+              {/* Von Restorff + Serial Position: one big lead story, the next
+                  four as a compact stack beside it; older items flow below. */}
+              <div className="fed-news-top">
+                {render(featured, true)}
+                {side.length > 0 && (
+                  <div className="fed-news-side">{side.map((a) => render(a, false))}</div>
+                )}
+              </div>
+              {rest.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, marginTop: 16 }}>
+                  {rest.map((a) => render(a, false))}
+                </div>
+              )}
+            </>
+          )
+          })()}
+        </>
       )}
     </div>
   )
@@ -321,11 +343,11 @@ function AcademiesTab({ countryId }) {
             }}>
               <span style={{
                 width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
-                background: 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
+                background: a.logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
                 {a.logo ? (
-                  <Pic kind="logo" w={96} src={a.logo} />
+                  <Pic kind="logo" round w={96} src={a.logo} />
                 ) : (
                   <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>
                     {a.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
@@ -403,11 +425,11 @@ function ClubsTab({ countryId }) {
             }}>
               <span style={{
                 width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
-                background: 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
+                background: t.logo ? 'var(--color-surface)' : 'var(--color-accent-100)', border: '1px solid var(--color-neutral-300)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
                 {t.logo ? (
-                  <Pic kind="logo" w={96} src={t.logo} />
+                  <Pic kind="logo" round w={96} src={t.logo} />
                 ) : (
                   <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>
                     {t.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}

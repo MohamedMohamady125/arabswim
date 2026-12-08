@@ -60,6 +60,10 @@ class MedalViewSet(viewsets.ModelViewSet):
             qs = qs.filter(nationality_id=country)
         if host_country:
             qs = qs.filter(championship__country_id=host_country)
+        # In-meet "Arab only" toggle (?arab=1): restrict a meet's medal tallies
+        # to Arab/GCC nations (host meets can include foreign guests).
+        if str(self.request.query_params.get('arab') or '').lower() in ('1', 'true', 'yes'):
+            qs = qs.filter(nationality__region__in=['ARAB', 'GCC'])
         return qs
 
     @staticmethod

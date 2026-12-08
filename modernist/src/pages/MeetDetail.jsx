@@ -619,7 +619,7 @@ function EditResultModal({ result, isRelay, onClose, onSaved }) {
 
 /* ─────────────────────────── Results tab ─────────────────────────── */
 
-function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDoublePodium, hostCode, bFinalNoMedals, heatsCategoryMedals, genderDisplayMode, categoryGenderMap, classificationName, onDataChanged }) {
+function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDoublePodium, hostCode, bFinalNoMedals, heatsCategoryMedals, genderDisplayMode, categoryGenderMap, classificationName, onDataChanged, arabOnly }) {
   // "TC" (toutes catégories) is the Tunisian federation's word for the
   // all-ages ranking; every other country's meet calls it Open.
   const openLabel = hostCode === 'TUN' ? 'TC' : 'Open'
@@ -717,7 +717,7 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
     const seq = ++loadSeq.current
     setLoading(true)
     setLoadFailed(false)
-    getChampionshipResults(meetId, { event: eventId, gender, all_rounds: true })
+    getChampionshipResults(meetId, { event: eventId, gender, all_rounds: true, ...(arabOnly ? { arab: 1 } : {}) })
       .then((res) => {
         if (seq !== loadSeq.current) return
         const data = list(res.data)
@@ -744,7 +744,7 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
       .finally(() => { if (seq === loadSeq.current) setLoading(false) })
   }
 
-  useEffect(() => { loadResults() }, [meetId, eventKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadResults() }, [meetId, eventKey, arabOnly]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // categories present in this event, ordered by first appearance in the data
   // (which mirrors the original imported file order via ascending result id)
@@ -1543,7 +1543,8 @@ function SwimmerMedalDetails({ medals, swimmerId }) {
   )
 }
 
-function MedalsTab({ meetId, isNational }) {
+function MedalsTab({ meetId, isNational, arabOnly }) {
+  const ar = arabOnly ? { arab: 1 } : {}
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState(false)
   const [medals, setMedals] = useState([])
@@ -1558,10 +1559,10 @@ function MedalsTab({ meetId, isNational }) {
   useEffect(() => {
     let alive = true
     Promise.allSettled([
-      getMedals({ championship: meetId, page_size: 500 }),
-      getMedalSummary({ championship: meetId }),
-      getMedalClubSummary({ championship: meetId }),
-      getMedalSwimmerSummary({ championship: meetId, limit: 'all' }),
+      getMedals({ championship: meetId, page_size: 500, ...ar }),
+      getMedalSummary({ championship: meetId, ...ar }),
+      getMedalClubSummary({ championship: meetId, ...ar }),
+      getMedalSwimmerSummary({ championship: meetId, limit: 'all', ...ar }),
     ]).then(([m, c, cl, s]) => {
       if (!alive) return
       setFailed([m, c, cl, s].every((r) => r.status !== 'fulfilled'))
@@ -1572,7 +1573,7 @@ function MedalsTab({ meetId, isNational }) {
       setLoaded(true)
     })
     return () => { alive = false }
-  }, [meetId, retry])
+  }, [meetId, retry, arabOnly]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!loaded) return <Loading label="Loading medals" />
   if (failed) return <LoadFailed what="The medals" onRetry={() => { setLoaded(false); setRetry((n) => n + 1) }} />
@@ -1897,7 +1898,7 @@ function TopPerformancesTab({ stats, onRetry }) {
   )
 }
 
-function OverviewTab({ meetId, stats }) {
+function OverviewTab({ meetId, stats, arabOnly }) {
   const navigate = useNavigate()
   const [comparison, setComparison] = useState([])
   const [qs, setQs] = useState(null)
@@ -1909,7 +1910,7 @@ function OverviewTab({ meetId, stats }) {
     let alive = true
     setQsLoading(true)
     setQsFailed(false)
-    getQuickStats(meetId)
+    getQuickStats(meetId, arabOnly ? { arab: 1 } : undefined)
       .then((res) => { if (alive) setQs(res.data) })
       .catch(() => { if (alive) { setQs(null); setQsFailed(true) } })
       .finally(() => { if (alive) setQsLoading(false) })
@@ -1917,7 +1918,7 @@ function OverviewTab({ meetId, stats }) {
       .then((res) => { if (alive) setComparison(list(res.data)) })
       .catch(() => {})
     return () => { alive = false }
-  }, [meetId, retry])
+  }, [meetId, retry, arabOnly])
 
   if (qsLoading) return <Loading label="Loading overview" />
   if (qsFailed) return <LoadFailed what="The overview" onRetry={() => setRetry((n) => n + 1)} />
@@ -2102,7 +2103,7 @@ function OverviewTab({ meetId, stats }) {
 
 /* ───────────────────────── Most improved tab ───────────────────────── */
 
-function MostImprovedTab({ meetId }) {
+function MostImprovedTab({ meetId, arabOnly }) {
   const navigate = useNavigate()
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -2113,11 +2114,11 @@ function MostImprovedTab({ meetId }) {
   useEffect(() => {
     let alive = true
     setFailed(false)
-    getMostImproved(meetId)
+    getMostImproved(meetId, arabOnly ? { arab: 1 } : undefined)
       .then((res) => { if (alive) setRows(list(res.data)) })
       .catch(() => { if (alive) { setRows([]); setFailed(true) } })
     return () => { alive = false }
-  }, [meetId, retry])
+  }, [meetId, retry, arabOnly])
 
   if (rows === null) return <Loading label="Loading most improved" />
   if (failed) return <LoadFailed what="Most improved swims" onRetry={() => { setRows(null); setRetry((n) => n + 1) }} />
@@ -2211,7 +2212,7 @@ function MostImprovedTab({ meetId }) {
 const BROKEN_SCOPE_LABEL = { arab: 'Arab records', gcc: 'GCC records', national: 'National records' }
 const BROKEN_SCOPE_COLOR = { arab: 'var(--color-accent-800)', gcc: 'var(--asw-silver)', national: 'var(--color-accent-800)' }
 
-function RecordsBrokenTab({ meetId }) {
+function RecordsBrokenTab({ meetId, arabOnly }) {
   const navigate = useNavigate()
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -2221,11 +2222,11 @@ function RecordsBrokenTab({ meetId }) {
   useEffect(() => {
     let alive = true
     setFailed(false)
-    getRecordsBroken(meetId)
+    getRecordsBroken(meetId, arabOnly ? { arab: 1 } : undefined)
       .then((res) => { if (alive) setRows(list(res.data)) })
       .catch(() => { if (alive) { setRows([]); setFailed(true) } })
     return () => { alive = false }
-  }, [meetId, retry])
+  }, [meetId, retry, arabOnly])
 
   if (rows === null) return <Loading label="Computing broken records" />
   if (failed) return <LoadFailed what="Broken records" onRetry={() => { setRows(null); setRetry((n) => n + 1) }} />
@@ -3628,7 +3629,12 @@ export default function MeetDetail() {
 
   const rawTab = searchParams.get('tab') || 'statistics'
   const tab = ['results', 'program', 'medals', 'records', 'pbs', 'top', 'statistics', 'improved', 'gallery'].includes(rawTab) ? rawTab : 'statistics'
-  const setTab = (t) => setSearchParams({ tab: t }, { replace: true })
+  // Meet-wide "Arab only" toggle: carried in the URL so it survives tab
+  // switches and deep links; every tab's fetch passes it to the API.
+  const arabOnly = searchParams.get('arab') === '1'
+  const arabParam = arabOnly ? { arab: 1 } : undefined
+  const setTab = (t) => setSearchParams({ tab: t, ...(arabOnly ? { arab: '1' } : {}) }, { replace: true })
+  const setArab = (on) => setSearchParams({ tab: rawTab, ...(on ? { arab: '1' } : {}) }, { replace: true })
   const isHighlights = ['pbs', 'top', 'improved'].includes(tab)
 
   // ?tab=compare opens the edition-compare modal (it is a modal, not a tab),
@@ -3636,14 +3642,14 @@ export default function MeetDetail() {
   useEffect(() => { if (rawTab === 'compare') setComparing(true) }, [rawTab])
 
   const refreshStats = () => {
-    getChampionshipStats(id).then((res) => setStats(res.data)).catch(() => { if (!stats) notify('Still could not load. Check your connection.') })
+    getChampionshipStats(id, arabParam).then((res) => setStats(res.data)).catch(() => { if (!stats) notify('Still could not load. Check your connection.') })
   }
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setError(false)
-    Promise.allSettled([getChampionship(id), getChampionshipStats(id)]).then(([meetRes, statsRes]) => {
+    Promise.allSettled([getChampionship(id), getChampionshipStats(id, arabParam)]).then(([meetRes, statsRes]) => {
       if (!alive) return
       const m = val(meetRes)
       if (!m) { setError(true); setLoading(false); return }
@@ -3653,6 +3659,10 @@ export default function MeetDetail() {
     })
     return () => { alive = false }
   }, [id])
+
+  // Toggling "Arab only" re-fetches the stats payload (Overview + Highlights
+  // read from it); the other tabs re-fetch via their own arab prop.
+  useEffect(() => { if (!loading) refreshStats() }, [arabOnly]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <Loading label="Loading meet" />
   if (error || !meet) {
@@ -3826,7 +3836,7 @@ export default function MeetDetail() {
       ) : (
         <>
           {/* Normal mode: full tabs */}
-          <div className="rule-b tabbar tabbar-sticky am-tabbar" style={{ padding: '16px 32px', overflowX: 'auto' }}>
+          <div className="rule-b tabbar tabbar-sticky am-tabbar" style={{ padding: '16px 32px', overflowX: 'auto', display: 'flex', alignItems: 'center', gap: 16 }}>
             <Seg
               tabs
               options={[
@@ -3841,6 +3851,15 @@ export default function MeetDetail() {
               value={isHighlights ? 'highlights' : tab}
               onChange={(v) => setTab(v === 'highlights' ? 'top' : v)}
             />
+            {/* Von Restorff: one meet-wide scope control, pinned right, filters
+                every tab to Arab/GCC swimmers — the site's core audience. */}
+            <div style={{ marginLeft: 'auto', flex: 'none' }}>
+              <Seg
+                options={[{ value: 'all', label: 'All' }, { value: 'arab', label: 'Arab' }]}
+                value={arabOnly ? 'arab' : 'all'}
+                onChange={(v) => setArab(v === 'arab')}
+              />
+            </div>
           </div>
 
           {/* Chunking + Hick's Law: three ranking lists live under one
@@ -3866,15 +3885,15 @@ export default function MeetDetail() {
               hasDoublePodium={!!meet.has_double_podium} hostCode={meet.country_detail?.code}
               bFinalNoMedals={!!meet.b_final_no_medals} heatsCategoryMedals={!!meet.heats_category_medals}
               genderDisplayMode={meet.gender_display || ''} categoryGenderMap={meet.category_gender_map || {}}
-              classificationName={meet.classification_name} onDataChanged={refreshStats} />
+              classificationName={meet.classification_name} onDataChanged={refreshStats} arabOnly={arabOnly} />
           )}
           {tab === 'program' && <ProgramTab meetId={id} isAdmin={isAdmin} resultEvents={events} ageGroup={meet?.meet_category === 'AGE_GROUP'} />}
-          {tab === 'medals' && <MedalsTab meetId={id} isNational={isNational} />}
-          {tab === 'records' && <RecordsBrokenTab meetId={id} />}
+          {tab === 'medals' && <MedalsTab meetId={id} isNational={isNational} arabOnly={arabOnly} />}
+          {tab === 'records' && <RecordsBrokenTab meetId={id} arabOnly={arabOnly} />}
           {tab === 'pbs' && <PersonalBestsTab stats={stats} onRetry={refreshStats} />}
           {tab === 'top' && <TopPerformancesTab stats={stats} onRetry={refreshStats} />}
-          {tab === 'statistics' && <OverviewTab meetId={id} stats={stats} />}
-          {tab === 'improved' && <MostImprovedTab meetId={id} />}
+          {tab === 'statistics' && <OverviewTab meetId={id} stats={stats} arabOnly={arabOnly} />}
+          {tab === 'improved' && <MostImprovedTab meetId={id} arabOnly={arabOnly} />}
           {tab === 'gallery' && <MeetGallery meetId={id} isAdmin={isAdmin} />}
         </>
       )}

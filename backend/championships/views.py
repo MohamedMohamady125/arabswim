@@ -11,6 +11,25 @@ from .serializers import (
 )
 
 
+_ARAB_REGIONS = ('ARAB', 'GCC')
+
+
+def _wants_arab(request):
+    """The in-meet 'Arab only' toggle: ?arab=1 restricts every meet surface to
+    swimmers of an Arab/GCC nationality (host meets often include foreign guests)."""
+    return str(request.query_params.get('arab') or '').lower() in ('1', 'true', 'yes')
+
+
+def _arab_result_q():
+    """Result rows whose effective nationality (the per-result override if set,
+    otherwise the swimmer's) is Arab/GCC."""
+    from django.db.models import Q
+    return (
+        Q(nationality__region__in=_ARAB_REGIONS)
+        | (Q(nationality__isnull=True) & Q(swimmer__nationality__region__in=_ARAB_REGIONS))
+    )
+
+
 def _site_today():
     """Today on the site clock — the earliest timezone on Earth (UTC+14) — so
     'today' / live is the same for every visitor and a meet day turns current
@@ -562,6 +581,8 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             show_all_rounds = request.query_params.get('all_rounds')
             round_type_filter = request.query_params.get('round_type')
             results = championship.results.select_related('swimmer', 'swimmer__nationality', 'nationality', 'event')
+            if _wants_arab(request):
+                results = results.filter(_arab_result_q())
             if event_id:
                 results = results.filter(event_id=event_id)
             if gender:
@@ -899,6 +920,8 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         from django.db.models import Count, Min, Q
         championship = self.get_object()
         results = championship.results.select_related('swimmer', 'swimmer__nationality', 'nationality', 'event')
+        if _wants_arab(request):
+            results = results.filter(_arab_result_q())
 
         # Basic counts
         total_results = results.count()
@@ -1308,6 +1331,8 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             return Response({'championship': None})
 
         results = Result.objects.filter(championship=champ)
+        if _wants_arab(request):
+            results = results.filter(_arab_result_q())
         athletes = results.filter(swimmer__is_relay_team=False)
         scored = athletes.filter(fina_points__gt=0)
 
@@ -1658,6 +1683,11 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
         current = (
             championship.results
             .filter(swimmer__is_relay_team=False, is_hc=False)
+        )
+        if _wants_arab(request):
+            current = current.filter(_arab_result_q())
+        current = (
+            current
             .values('swimmer_id', 'event_id')
             .annotate(best_time=Min('time_centiseconds'))
         )
@@ -2073,6 +2103,10 @@ class ChampionshipViewSet(viewsets.ModelViewSet):
             holder = (holder_qs.select_related('swimmer', 'swimmer__nationality', 'nationality', 'championship')
                       .order_by('championship__date').first())
             nat = r.nationality or r.swimmer.nationality
+            # Arab-only toggle: drop breaks set by a non-Arab/GCC nation
+            # (e.g. a foreign guest breaking their own national record).
+            if _wants_arab(request) and not (nat and nat.region in _ARAB_REGIONS):
+                continue
             out.append({
                 'scope': scope,
                 'country': nat.name if scope == 'national' else '',

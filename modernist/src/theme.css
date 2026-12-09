@@ -1661,3 +1661,19 @@ button.lv-res-name:hover, button.lv-pod-name:hover, .lv-res-legs button:hover { 
   .fed-news-top { grid-template-columns: 1fr; align-items: start; }
   .fed-news-side { grid-auto-rows: auto; }
 }
+
+/* Meet-wide scope switch: big full-width Championships / Arab swimmers bar */
+.meet-scope-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 32px 0; }
+.meet-scope-btn {
+  padding: 15px 16px; font-family: var(--font-heading); font-weight: 800;
+  font-size: 15px; letter-spacing: 0.03em; text-transform: uppercase;
+  color: var(--color-accent-800); background: #fff;
+  border: 1px solid var(--color-accent-800); border-radius: 0; cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.meet-scope-btn.is-active { background: var(--color-accent-800); color: #fff; }
+.meet-scope-btn:hover:not(.is-active) { background: var(--color-accent-100); }
+@media (max-width: 640px) {
+  .meet-scope-switch { padding: 16px 16px 0; gap: 10px; }
+  .meet-scope-btn { font-size: 13px; padding: 13px 10px; letter-spacing: 0.02em; }
+}

@@ -3845,8 +3845,18 @@ export default function MeetDetail() {
         <LiveDayView meetId={id} meet={meet} events={events} isNational={isNational} isAdmin={isAdmin} />
       ) : (
         <>
+          {/* Von Restorff + Fitts's Law: the meet-wide scope is one big, full-
+              width two-button switch above the tabs (per boss template), not a
+              small toggle tucked in the tab row. Left = everyone, right = Arab. */}
+          <div className="meet-scope-switch">
+            <button type="button" className={`meet-scope-btn${!arabOnly ? ' is-active' : ''}`}
+              aria-pressed={!arabOnly} onClick={() => setArab(false)}>Championships</button>
+            <button type="button" className={`meet-scope-btn${arabOnly ? ' is-active' : ''}`}
+              aria-pressed={arabOnly} onClick={() => setArab(true)}>Arab swimmers</button>
+          </div>
+
           {/* Normal mode: full tabs */}
-          <div className="rule-b tabbar tabbar-sticky am-tabbar" style={{ padding: '16px 32px', overflowX: 'auto', display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="rule-b tabbar tabbar-sticky am-tabbar" style={{ padding: '16px 32px', overflowX: 'auto' }}>
             <Seg
               tabs
               options={[
@@ -3861,15 +3871,6 @@ export default function MeetDetail() {
               value={isHighlights ? 'highlights' : tab}
               onChange={(v) => setTab(v === 'highlights' ? 'top' : v)}
             />
-            {/* Von Restorff: one meet-wide scope control, pinned right, filters
-                every tab to Arab/GCC swimmers — the site's core audience. */}
-            <div style={{ marginLeft: 'auto', flex: 'none' }}>
-              <Seg
-                options={[{ value: 'all', label: 'All' }, { value: 'arab', label: 'Arab' }]}
-                value={arabOnly ? 'arab' : 'all'}
-                onChange={(v) => setArab(v === 'arab')}
-              />
-            </div>
           </div>
 
           {/* Chunking + Hick's Law: three ranking lists live under one

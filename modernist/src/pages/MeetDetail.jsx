@@ -2287,9 +2287,9 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
             {g.rows.map((r, i) => (
               <div
                 key={i}
-                className={r.is_relay_team ? 'hair-b asw-fade-up' : 'hair-b asw-fade-up row-link'}
+                className={r.is_relay_team ? 'rb-card asw-fade-up' : 'rb-card asw-fade-up row-link'}
                 style={{
-                  padding: '12px 0 12px 12px', borderLeft: `4px solid ${c}`,
+                  borderLeft: `4px solid ${c}`,
                   cursor: r.is_relay_team ? 'default' : 'pointer',
                   animationDelay: `${Math.min(i * 40, 320)}ms`,
                 }}

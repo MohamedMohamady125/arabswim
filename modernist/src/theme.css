@@ -1677,3 +1677,18 @@ button.lv-res-name:hover, button.lv-pod-name:hover, .lv-res-legs button:hover { 
   .meet-scope-switch { padding: 16px 16px 0; gap: 10px; }
   .meet-scope-btn { font-size: 13px; padding: 13px 10px; letter-spacing: 0.02em; }
 }
+
+/* Broken-records: one clean enterprise card per record */
+.rb-card {
+  background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-box-top) 12%, transparent);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-top: 10px;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-box-top) 8%, transparent);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.rb-card.row-link:hover {
+  border-color: color-mix(in srgb, var(--color-box-top) 30%, transparent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--color-box-top) 14%, transparent);
+}

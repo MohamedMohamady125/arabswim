@@ -137,7 +137,7 @@ function withFinishSplit(splits, totalCs) {
 
 // Long names ellipsize instead of stretching the column
 // names in the standard header blue (site-wide blue rule, 2026-10-29), same font
-const NAME_ELLIPSIS = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--color-accent-800)' }
+const NAME_ELLIPSIS = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--color-accent-900)', fontWeight: 700, letterSpacing: '-0.01em' }
 
 function SwimmerLink({ swimmerId, detail, resultNationality, isNational = true }) {
   // Relay teams are clubs at national meets but COUNTRIES at international

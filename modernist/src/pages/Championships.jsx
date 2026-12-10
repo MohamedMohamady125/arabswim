@@ -80,8 +80,8 @@ export default function Championships() {
     const now = new Date().getFullYear()
     return years.find((y) => y <= now) ?? years[0] ?? ''
   }, [years])
-  // Searching without having picked a year looks through every year.
-  const year = yearChoice === null ? (search.trim() ? '' : defaultYear) : yearChoice
+  // Show every meet across all years as one paginated list (no year default).
+  const year = yearChoice === null ? '' : yearChoice
   const setYear = (v) => setYearChoice(v === '' ? '' : +v)
 
   const classifications = useMemo(() => {

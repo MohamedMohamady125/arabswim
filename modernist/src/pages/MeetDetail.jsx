@@ -2290,6 +2290,7 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
                 className={r.is_relay_team ? 'rb-card asw-fade-up' : 'rb-card asw-fade-up row-link'}
                 style={{
                   borderLeft: `4px solid ${c}`,
+                  background: `color-mix(in srgb, ${c} 5%, var(--color-bg))`,
                   cursor: r.is_relay_team ? 'default' : 'pointer',
                   animationDelay: `${Math.min(i * 40, 320)}ms`,
                 }}
@@ -2313,8 +2314,8 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
                   <Flag code={r.nationality_code} name={r.swimmer_name} />
                   <span style={{ fontWeight: 700, fontSize: 14 }}>{r.swimmer_name}</span>
                 </div>
-                {/* Line 3 — previous record */}
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 6, fontSize: 12, color: 'var(--color-neutral-700)' }}>
+                {/* Line 3 — previous record (tinted inset for contrast) */}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 10, padding: '7px 10px', borderRadius: 'var(--radius-sm, 6px)', background: 'color-mix(in srgb, var(--color-box-top) 6%, transparent)', fontSize: 12, color: 'var(--color-neutral-700)' }}>
                   <span className="micro" style={{ flex: 'none' }}>Previous</span>
                   <span className="asw-time" style={{ fontWeight: 700 }}>{r.previous_time}</span>
                   <span className="asw-num" style={{ color: 'var(--asw-fast, var(--asw-fast))', fontWeight: 700 }}>

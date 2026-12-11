@@ -200,7 +200,8 @@ export function RecordTable({ rows, grouped = false, detail = false }) {
 export function Section({ label, pool, rows, last, grouped = false, detail = false }) {
   return (
     <div className={last ? 'pad' : 'rule-b pad'}>
-      <div className="kicker" style={{ marginBottom: 12 }}>{label} · {poolLabel(pool)}</div>
+      {/* course code only (LCM/SCM) — the "(50m)" is redundant in the header */}
+      <div className="kicker" style={{ marginBottom: 12 }}>{label} · {poolLabel(pool).replace(/\s*\([^)]*\)\s*$/, '')}</div>
       {rows.length === 0 ? (
         <div className="text-muted" style={{ fontSize: 14 }}>No records yet.</div>
       ) : (

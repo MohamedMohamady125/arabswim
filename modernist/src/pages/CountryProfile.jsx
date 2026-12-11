@@ -1122,6 +1122,8 @@ function MedalClassDetail({ countryId, className, box, onBack }) {
   const [standings, setStandings] = useState([])
   const [loading, setLoading] = useState(true)
   const [sub, setSub] = useState('countries')
+  const [fSwimmer, setFSwimmer] = useState('')
+  const [fClub, setFClub] = useState('')
   const load = useRetry()
 
   useEffect(() => {
@@ -1188,6 +1190,23 @@ function MedalClassDetail({ countryId, className, box, onBack }) {
       (b.championship_detail?.date || '').localeCompare(a.championship_detail?.date || '') ||
       (order[a.medal_type] ?? 3) - (order[b.medal_type] ?? 3))
   }, [rows])
+
+  // Filter options for the All-Medals view, built from the medals themselves
+  const swimmerOpts = useMemo(() => {
+    const m = new Map()
+    rows.forEach((r) => { const d = r.swimmer_detail; if (d?.id && !d.is_relay_team) m.set(String(d.id), d.name) })
+    return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [rows])
+  const clubOpts = useMemo(() => {
+    const m = new Map()
+    rows.forEach((r) => { if (r.team_key && r.team) m.set(r.team_key, r.team) })
+    return [...m.entries()].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [rows])
+  const filteredMedals = useMemo(() => sortedMedals.filter((m) =>
+    (!fSwimmer || String(m.swimmer_detail?.id) === fSwimmer) && (!fClub || m.team_key === fClub)
+  ), [sortedMedals, fSwimmer, fClub])
+  // reset filters when the drill-down switches to another classification
+  useEffect(() => { setFSwimmer(''); setFClub('') }, [className])
 
   const color = CLASS_COLORS[className] || 'var(--color-accent-800)'
   const medalBadge = (type) => {
@@ -1283,14 +1302,40 @@ function MedalClassDetail({ countryId, className, box, onBack }) {
 
       {!loading && !load.failed && sub === 'medals' && (
         sortedMedals.length === 0 ? <Empty label="No medals" hint="No medals won at this level of competition yet." /> : (
-          <div className="table-scroll"><table className="table"><thead><tr><th style={{ width: 40 }}><span className="sr-only">Medal</span></th><th>Event</th><th>Swimmer</th><th>Championship</th><th>Date</th></tr></thead><tbody>
-            {sortedMedals.map((m) => (
+          <>
+          {/* Filter the flat medal list by one swimmer and/or one club */}
+          <div className="rec-filters" style={{ marginBottom: 16 }}>
+            <div className="rec-filter-grp">
+              <span className="rec-filter-lbl">Swimmer</span>
+              <select aria-label="Filter by swimmer" className="rec-select" value={fSwimmer} onChange={(e) => setFSwimmer(e.target.value)}>
+                <option value="">All swimmers</option>
+                {swimmerOpts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div className="rec-filter-grp">
+              <span className="rec-filter-lbl">Club</span>
+              <select aria-label="Filter by club" className="rec-select" value={fClub} onChange={(e) => setFClub(e.target.value)}>
+                <option value="">All clubs</option>
+                {clubOpts.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+              </select>
+            </div>
+            <span className="asw-num" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: 'var(--color-neutral-700)' }}>
+              {filteredMedals.length} {filteredMedals.length === 1 ? 'medal' : 'medals'}
+            </span>
+            {(fSwimmer || fClub) && (
+              <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setFSwimmer(''); setFClub('') }}>Clear</button>
+            )}
+          </div>
+          {filteredMedals.length === 0 ? <Empty label="No medals match these filters" hint="Try another swimmer or club, or clear the filters." /> : (
+          <div className="table-scroll"><table className="table"><thead><tr><th style={{ width: 40 }}><span className="sr-only">Medal</span></th><th>Event</th><th>Swimmer</th><th>Club</th><th>Championship</th><th>Date</th></tr></thead><tbody>
+            {filteredMedals.map((m) => (
               <tr key={m.id}>
                 <td>{medalBadge(m.medal_type)}</td>
                 <td style={{ fontWeight: 600 }}>{m.event_detail?.name || '—'}</td>
                 <td>{m.swimmer_detail?.is_relay_team
                   ? <span style={{ fontWeight: 600 }}>{m.swimmer_detail?.name}</span>
                   : <SwimmerLink id={m.swimmer_detail?.id} name={m.swimmer_detail?.name} />}</td>
+                <td className="text-muted">{m.team || '—'}</td>
                 <td>{m.championship_detail
                   ? <Link to={`/meets/${m.championship_detail.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{m.championship_detail.name}</Link>
                   : '—'}</td>
@@ -1298,6 +1343,8 @@ function MedalClassDetail({ countryId, className, box, onBack }) {
               </tr>
             ))}
           </tbody></table></div>
+          )}
+          </>
         )
       )}
     </div>

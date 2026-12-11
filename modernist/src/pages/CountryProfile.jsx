@@ -191,8 +191,8 @@ function SwimmerLink({ id, name }) {
 
 const TABS = [
   { value: 'overview', label: 'Overview' },
-  { value: 'news', label: 'News' },
   { value: 'board', label: 'Board' },
+  { value: 'news', label: 'News' },
   { value: 'team', label: 'Team' },
   { value: 'statistics', label: 'Statistics' },
   { value: 'progression', label: 'Progression' },
@@ -209,7 +209,7 @@ const TABS = [
 
 // Hick's Law: the tabs most visitors open sit in the bar; the rest wait behind
 // "More" (the open tab always shows, wherever it lives).
-const PRIMARY_TABS = ['overview', 'records', 'medals', 'statistics', 'team', 'clubs']
+const PRIMARY_TABS = ['overview', 'board', 'records', 'medals', 'statistics', 'team', 'clubs']
 
 export function SubTabs({ options, value, onChange }) {
   const base = { padding: '8px 22px', border: '2px solid var(--color-accent-800)', borderRadius: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s', fontFamily: 'inherit', minHeight: 36 }
@@ -1040,27 +1040,35 @@ function RecordsTab({ records, country }) {
         </div>
       )}
 
-      {/* Filters: Men's/Women's pills (Men's default) + Pool dropdown */}
-      <div style={{ display: 'flex', gap: 16, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={() => setGender('M')} aria-pressed={gender === 'M'} style={gender === 'M' ? pillActive : pillInactive}>Men's</button>
-          <button type="button" onClick={() => setGender('F')} aria-pressed={gender === 'F'} style={gender === 'F' ? pillActive : pillInactive}>Women's</button>
+      {/* Enterprise filter bar: labelled groups (Gender · Pool · Age) in one
+          aligned panel instead of three loose centred rows. */}
+      <div className="rec-filters">
+        <div className="rec-filter-grp">
+          <span className="rec-filter-lbl">Gender</span>
+          <div className="rec-seg">
+            <button type="button" onClick={() => setGender('M')} aria-pressed={gender === 'M'} className={`rec-seg-btn${gender === 'M' ? ' on' : ''}`}>Men's</button>
+            <button type="button" onClick={() => setGender('F')} aria-pressed={gender === 'F'} className={`rec-seg-btn${gender === 'F' ? ' on' : ''}`}>Women's</button>
+          </div>
         </div>
-        <select aria-label="Pool length" style={selStyle} value={pool} onChange={(e) => setPool(e.target.value)}>
-          <option value="">All pools</option>
-          <option value="LCM">50m pool (LCM)</option>
-          <option value="SCM">25m pool (SCM)</option>
-        </select>
-      </div>
-
-      {/* Age category pills */}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 28 }}>
-        {AGE_CATS.map((cat) => (
-          <button key={cat} type="button" onClick={() => setAgeCat(cat)} aria-pressed={ageCat === cat}
-            style={ageCat === cat ? pillActive : pillInactive}>
-            {cat}
-          </button>
-        ))}
+        <div className="rec-filter-grp">
+          <span className="rec-filter-lbl">Pool</span>
+          <select aria-label="Pool length" className="rec-select" value={pool} onChange={(e) => setPool(e.target.value)}>
+            <option value="">All pools</option>
+            <option value="LCM">50m pool (LCM)</option>
+            <option value="SCM">25m pool (SCM)</option>
+          </select>
+        </div>
+        <div className="rec-filter-grp rec-filter-grp-age">
+          <span className="rec-filter-lbl">Age</span>
+          <div className="rec-seg rec-seg-age">
+            {AGE_CATS.map((cat) => (
+              <button key={cat} type="button" onClick={() => setAgeCat(cat)} aria-pressed={ageCat === cat}
+                className={`rec-seg-btn${ageCat === cat ? ' on' : ''}`}>
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Working Memory: what the current selection is and how many records it holds */}
@@ -2384,12 +2392,22 @@ export default function CountryProfile({ arabFed = false }) {
                     </div>
                   )
                 }
+                const picCard = (a) => (
+                  <Link key={a.id} to={`/news/${a.id}`} className="ov-news-pic" style={{ display: 'block', background: a.cover_image ? 'var(--color-accent-800)' : 'var(--color-neutral-400)', border: '1px solid var(--color-divider)', overflow: 'hidden' }}>
+                    {a.cover_image
+                      ? <Pic kind="cover" w={400} className="news-cover-img" src={a.cover_image} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--color-neutral-700)' }}><Camera size={20} aria-hidden="true" /></div>}
+                  </Link>
+                )
                 const featured = ovNews[0]
                 const side = ovNews.slice(1, 4)
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {bigCard(featured)}
-                    {side.map((a) => compactRow(a))}
+                  <div className="ov-news">
+                    <div className="ov-news-featured">{bigCard(featured)}</div>
+                    {/* laptop: the 3 side stories are images only, flush beside the lead */}
+                    <div className="ov-news-side">{side.map((a) => picCard(a))}</div>
+                    {/* phone: fall back to the compact rows with title + date */}
+                    <div className="ov-news-stack">{side.map((a) => compactRow(a))}</div>
                   </div>
                 )
               })()}

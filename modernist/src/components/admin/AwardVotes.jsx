@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, ExternalLink, Plus, Trash2, Trophy } from 'lucide-react'
+import { Copy, ExternalLink, Pencil, Plus, Trash2, Trophy } from 'lucide-react'
 import {
   getPolls, createPoll, updatePoll, deletePoll, announcePoll,
   createNominee, deleteNominee,
@@ -12,6 +12,8 @@ import Flag from '../Flag'
 import Pic from '../Pic'
 
 const STATUS = { DRAFT: 'Draft — not public yet', OPEN: 'Open — people can vote', CLOSED: 'Closed' }
+const GENDERS = [{ value: 'MEN', label: 'Men' }, { value: 'WOMEN', label: 'Women' }, { value: 'GIRLS', label: 'Girls' }, { value: 'BOYS', label: 'Boys' }]
+const GENDER_LABEL = { MEN: 'Men', WOMEN: 'Women', GIRLS: 'Girls', BOYS: 'Boys' }
 const linkOf = (p) => `${window.location.origin}/vote/${p.slug}`
 const toLocal = (iso) => {
   if (!iso) return ''
@@ -23,9 +25,10 @@ const errText = (e, fallback) => e.response?.data?.error || Object.values(e.resp
 /** Admin: the ArabSwim Awards votes — create one, add nominees, share its link, announce the winner. */
 export default function AwardVotes({ onAnnounced }) {
   const [polls, setPolls] = useState(null)
-  const [form, setForm] = useState({ title: '', year: String(new Date().getFullYear()) })
+  const [form, setForm] = useState({ title: '', year: String(new Date().getFullYear()), gender: 'MEN', age_category: '' })
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState(null) // poll getting a nominee
+  const [editing, setEditing] = useState(null) // poll being edited
 
   const load = () => getPolls().then((r) => setPolls(r.data)).catch(() => setPolls([]))
   useEffect(() => { load() }, [])
@@ -40,8 +43,8 @@ export default function AwardVotes({ onAnnounced }) {
     if (!form.title.trim() || saving) return
     setSaving(true)
     try {
-      await createPoll({ title: form.title.trim(), year: form.year })
-      setForm((f) => ({ ...f, title: '' }))
+      await createPoll({ title: form.title.trim(), year: form.year, gender: form.gender, age_category: form.age_category.trim() })
+      setForm((f) => ({ ...f, title: '', age_category: '' }))
       await load()
       notify('Vote created. Add the nominees, then open it.', 'success')
     } catch (e2) { notify(errText(e2, 'Could not create the vote'), 'error') }
@@ -75,12 +78,18 @@ export default function AwardVotes({ onAnnounced }) {
     <section className="rule-b awv">
       <div className="kicker">Voting</div>
       <form onSubmit={add} className="awv-new">
-        <input className="input" aria-label="Award name" placeholder="New vote — award name, e.g. Male Swimmer of the Year"
+        <input className="input" aria-label="Award name" placeholder="New vote — award name, e.g. Swimmer of the Year"
           value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} style={{ flex: '3 1 260px', minWidth: 0 }} />
         <input className="input" type="number" inputMode="numeric" aria-label="Year" placeholder="Year"
-          value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} style={{ flex: '0 1 110px', minWidth: 0 }} />
+          value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} style={{ flex: '0 1 100px', minWidth: 0 }} />
+        <label className="awv-field" style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <span>Gender</span>
+          <Seg options={GENDERS} value={form.gender} onChange={(v) => setForm({ ...form, gender: v })} />
+        </label>
+        <input className="input" aria-label="Age category" placeholder="Age category (e.g. U15, Open)"
+          value={form.age_category} onChange={(e) => setForm({ ...form, age_category: e.target.value })} style={{ flex: '1 1 170px', minWidth: 0 }} />
         <button className="btn btn-primary" type="submit" disabled={!form.title.trim() || !form.year || saving}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Plus size={14} /> Create vote</button>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Plus size={14} /> Confirm — create vote</button>
       </form>
 
       {polls === null ? null : polls.length === 0 ? (
@@ -88,7 +97,10 @@ export default function AwardVotes({ onAnnounced }) {
       ) : polls.map((p) => (
         <article key={p.id} className="awv-poll">
           <header className="awv-poll-head">
-            <h3>{p.title} <span className="text-muted asw-num">{p.year}</span></h3>
+            <h3>{p.title} <span className="text-muted asw-num">{p.year}</span>
+              {p.gender && <span className="tag" style={{ marginLeft: 8 }}>{GENDER_LABEL[p.gender] || p.gender}</span>}
+              {p.age_category && <span className="tag tag-outline" style={{ marginLeft: 6 }}>{p.age_category}</span>}
+            </h3>
             <span className={`tag${p.status === 'OPEN' ? ' tag-dark' : ''}`}>{p.is_open || p.status !== 'OPEN' ? STATUS[p.status] : 'Closing time passed'}</span>
           </header>
 
@@ -139,6 +151,7 @@ export default function AwardVotes({ onAnnounced }) {
           <div className="awv-row">
             <button type="button" className="btn btn-secondary awv-ic" onClick={() => setAdding(p)}><Plus size={14} /> Add nominee</button>
             <button type="button" className="btn btn-secondary awv-ic" disabled={!p.total_votes} onClick={() => announce(p)}><Trophy size={14} /> Announce winner</button>
+            <button type="button" className="btn btn-secondary awv-ic" onClick={() => setEditing(p)}><Pencil size={14} /> Edit</button>
             <span style={{ flex: 1 }} />
             <button type="button" className="btn btn-ghost awv-ic" onClick={() => remove(p)}><Trash2 size={13} /> Delete vote</button>
           </div>
@@ -146,7 +159,50 @@ export default function AwardVotes({ onAnnounced }) {
       ))}
 
       {adding && <NomineeModal poll={adding} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); load() }} />}
+      {editing && <PollEditModal poll={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
     </section>
+  )
+}
+
+function PollEditModal({ poll, onClose, onSaved }) {
+  const [f, setF] = useState({
+    title: poll.title || '', year: String(poll.year || ''), gender: poll.gender || 'MEN',
+    age_category: poll.age_category || '', description: poll.description || '',
+  })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const save = async (e) => {
+    e.preventDefault()
+    if (!f.title.trim() || !f.year || saving) return
+    setSaving(true); setError('')
+    try {
+      await updatePoll(poll.id, { title: f.title.trim(), year: f.year, gender: f.gender, age_category: f.age_category.trim(), description: f.description.trim() })
+      onSaved()
+    } catch (e2) { setError(errText(e2, 'Could not save the vote.')) }
+    finally { setSaving(false) }
+  }
+  return (
+    <Modal title={`Edit vote — ${poll.title}`} onClose={onClose} width={480}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label className="awv-field"><span>Award name</span>
+          <input className="input" autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <label className="awv-field"><span>Year</span>
+            <input className="input" type="number" inputMode="numeric" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>
+          <label className="awv-field"><span>Age category</span>
+            <input className="input" placeholder="e.g. U15, Open" value={f.age_category} onChange={(e) => setF({ ...f, age_category: e.target.value })} /></label>
+        </div>
+        <div className="awv-field"><span>Gender</span>
+          <Seg options={GENDERS} value={f.gender} onChange={(v) => setF({ ...f, gender: v })} /></div>
+        <label className="awv-field"><span>Description (optional)</span>
+          <input className="input" maxLength={300} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--asw-slow)' }}>{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={!f.title.trim() || !f.year || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

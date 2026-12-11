@@ -6,6 +6,7 @@ router = DefaultRouter()
 router.register(r'hall-of-fame', views.InducteeViewSet)
 router.register(r'awards/polls', views.AwardPollViewSet)
 router.register(r'awards/nominees', views.AwardNomineeViewSet)
+router.register(r'awards/archive', views.AwardArchiveViewSet)
 
 urlpatterns = [
     path('awards/vote/', views.OpenPollsView.as_view()),

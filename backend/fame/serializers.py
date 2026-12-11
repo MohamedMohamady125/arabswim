@@ -42,6 +42,27 @@ class AwardPollSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AwardPoll
-        fields = ['id', 'title', 'year', 'slug', 'description', 'status', 'closes_at',
-                  'show_results', 'winner', 'is_open', 'created_at']
+        fields = ['id', 'title', 'year', 'slug', 'description', 'gender', 'age_category',
+                  'status', 'closes_at', 'show_results', 'winner', 'is_open', 'created_at']
         read_only_fields = ['slug', 'winner']
+
+
+from .models import AwardArchive
+
+
+class AwardArchiveSerializer(serializers.ModelSerializer):
+    pdf_url = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+
+    def get_pdf_url(self, obj):
+        return obj.pdf.url if obj.pdf else None
+
+    def get_cover_url(self, obj):
+        return obj.cover.url if obj.cover else None
+
+    class Meta:
+        model = AwardArchive
+        fields = ['id', 'year', 'title', 'body', 'pdf', 'pdf_url', 'cover', 'cover_url',
+                  'display_order', 'created_at']
+        extra_kwargs = {'pdf': {'required': False, 'write_only': True},
+                        'cover': {'required': False, 'write_only': True}}

@@ -120,6 +120,28 @@ class AwardPollViewSet(viewsets.ModelViewSet):
         return Response(self._full(poll))
 
 
+class AwardArchiveViewSet(viewsets.ModelViewSet):
+    """Past Arabswim Awards years (post + PDF + cover). Public read, admin write."""
+    from .models import AwardArchive as _Archive
+    from .serializers import AwardArchiveSerializer
+    queryset = _Archive.objects.all()
+    serializer_class = AwardArchiveSerializer
+    pagination_class = None
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.AllowAny()]
+        return [IsAdmin()]
+
+    def get_queryset(self):
+        qs = self._Archive.objects.all()
+        year = self.request.query_params.get('year')
+        if year and year.isdigit():
+            qs = qs.filter(year=int(year))
+        return qs
+
+
 class AwardNomineeViewSet(viewsets.ModelViewSet):
     queryset = AwardNominee.objects.select_related('country', 'swimmer')
     serializer_class = AwardNomineeSerializer

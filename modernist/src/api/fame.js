@@ -20,3 +20,9 @@ export const announcePoll = (id, nominee) => api.post(`/awards/polls/${id}/annou
 export const createNominee = (data) => api.post('/awards/nominees/', data, multipart)
 export const updateNominee = (id, data) => api.patch(`/awards/nominees/${id}/`, data, multipart)
 export const deleteNominee = (id) => api.delete(`/awards/nominees/${id}/`)
+
+// Past Arabswim Awards years (post + PDF + cover)
+export const getAwardArchive = (params) => api.get('/awards/archive/', { params })
+export const createAwardArchive = (data) => api.post('/awards/archive/', data, multipart)
+export const updateAwardArchive = (id, data) => api.patch(`/awards/archive/${id}/`, data, multipart)
+export const deleteAwardArchive = (id) => api.delete(`/awards/archive/${id}/`)

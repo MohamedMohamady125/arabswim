@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Trash2, Plus, Pencil } from 'lucide-react'
-import { getInductees, createInductee, updateInductee, deleteInductee, getOpenPolls } from '../api/fame'
+import { getInductees, createInductee, updateInductee, deleteInductee, getOpenPolls,
+  getAwardArchive, createAwardArchive, updateAwardArchive, deleteAwardArchive } from '../api/fame'
 import { searchSwimmers } from '../api/swimmers'
 import Flag from '../components/Flag'
 import { PageHead, notify, Empty, Seg, FilterBar, Skeleton, Modal } from '../components/ui'
@@ -31,6 +32,9 @@ export default function HallOfFame() {
   const [year, setYear] = useState('') // Arabswim Awards: one year at a time
   const [openPolls, setOpenPolls] = useState([])
   const [editing, setEditing] = useState(null)
+  const [archive, setArchive] = useState([]) // past Arabswim Awards years (post + PDF)
+  const [archiveEdit, setArchiveEdit] = useState(null) // archive post being added/edited
+  const loadArchive = () => getAwardArchive().then((r) => setArchive(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => setArchive([]))
 
   // The whole hall loads once; search then filters in the browser, so results
   // follow every keystroke (Doherty Threshold) with no request per letter
@@ -46,6 +50,7 @@ export default function HallOfFame() {
   }
   useEffect(load, [])
   useEffect(() => { getOpenPolls().then((r) => setOpenPolls(Array.isArray(r.data) ? r.data : [])).catch(() => {}) }, [])
+  useEffect(() => { loadArchive() }, [])
 
   const q = fold(search)
   const matches = useMemo(
@@ -62,15 +67,16 @@ export default function HallOfFame() {
   // vote keeps the Awards tab). Admins see all three, to fill them.
   const shownCategories = CATEGORIES.filter((c) => isAdmin || loading || c.value === category
     || inductees.some((p) => (p.category || 'LEGEND') === c.value)
-    || (c.value === 'ARAB_WINNER' && openPolls.length > 0))
+    || (c.value === 'ARAB_WINNER' && (openPolls.length > 0 || archive.length > 0)))
 
   const isAwards = category === 'ARAB_WINNER'
   const inCategory = useMemo(() => matches.filter((p) => (p.category || 'LEGEND') === category), [matches, category])
-  // the years that have an award, newest first
-  const years = useMemo(
-    () => [...new Set(inCategory.map((p) => p.inducted_year).filter(Boolean))].sort((a, b) => b - a),
-    [inCategory]
-  )
+  // the years that have an award, newest first — winners AND past-year posts
+  const years = useMemo(() => {
+    const ys = new Set(inCategory.map((p) => p.inducted_year).filter(Boolean))
+    if (isAwards) archive.forEach((a) => a.year && ys.add(a.year))
+    return [...ys].sort((a, b) => b - a)
+  }, [inCategory, archive, isAwards])
   const activeYear = isAwards && years.includes(Number(year)) ? Number(year) : null
   const sorted = useMemo(
     () => inCategory
@@ -80,6 +86,18 @@ export default function HallOfFame() {
         || (a.display_order ?? 999) - (b.display_order ?? 999) || String(a.name).localeCompare(String(b.name))),
     [inCategory, activeYear, isAwards]
   )
+
+  const archiveShown = useMemo(
+    () => (isAwards ? archive : [])
+      .filter((a) => !activeYear || a.year === activeYear)
+      .sort((a, b) => (b.year || 0) - (a.year || 0) || (a.display_order ?? 999) - (b.display_order ?? 999)),
+    [archive, isAwards, activeYear]
+  )
+
+  const handleDeleteArchive = async (a) => {
+    if (!window.confirm(`Delete the ${a.year} post "${a.title}"?`)) return
+    try { await deleteAwardArchive(a.id); loadArchive() } catch { notify('Could not delete the post') }
+  }
 
   const handleDelete = async (p) => {
     if (!window.confirm(`Remove "${p.name}" from the Hall of Fame?`)) return
@@ -133,12 +151,55 @@ export default function HallOfFame() {
       {isAdmin && <AddInductee category={category} onAdded={load} />}
       {isAdmin && isAwards && <AwardVotes onAnnounced={load} />}
 
+      {/* Past Arabswim Awards years: admin can add a post (text) + PDF + cover */}
+      {isAwards && (isAdmin || archiveShown.length > 0) && (
+        <section className="rule-b pad awards-archive">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div className="kicker" style={{ margin: 0 }}>Past award years</div>
+            {isAdmin && (
+              <button type="button" className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => setArchiveEdit({})}><Plus size={14} /> Add past year (post + PDF)</button>
+            )}
+          </div>
+          {archiveShown.length === 0 ? (
+            isAdmin && <p className="text-muted" style={{ fontSize: 13, margin: 0 }}>No past-year posts yet{activeYear ? ' for this year' : ''}. Add one with a write-up and the results PDF.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 20 }}>
+              {archiveShown.map((a) => (
+                <article key={a.id} className="archive-post" style={{ display: 'grid', gridTemplateColumns: a.cover_url ? '220px 1fr' : '1fr', gap: 20, alignItems: 'start', background: '#fff', border: '1px solid var(--color-divider)', borderTop: `3px solid ${GOLD}`, padding: 18 }}>
+                  {a.cover_url && (
+                    <div style={{ aspectRatio: '4 / 3', overflow: 'hidden', background: 'var(--color-neutral-200)' }}>
+                      <img src={mediaUrl(a.cover_url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    </div>
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                      <span className="tag tag-dark">{a.year}</span>
+                      <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>{a.title}</h2>
+                    </div>
+                    {a.body && <p style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--color-neutral-800)', margin: '0 0 12px', whiteSpace: 'pre-line' }}>{a.body}</p>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0 12px', flexWrap: 'wrap' }}>
+                      {a.pdf_url && (
+                        <a href={mediaUrl(a.pdf_url)} target="_blank" rel="noreferrer" className="btn btn-primary" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 40 }}>View PDF →</a>
+                      )}
+                      <span style={{ flex: 1 }} />
+                      {isAdmin && <button type="button" className="btn btn-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => setArchiveEdit(a)}><Pencil size={13} /> Edit</button>}
+                      {isAdmin && <button type="button" className="btn btn-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => handleDeleteArchive(a)}><Trash2 size={13} /> Delete</button>}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {loading ? (
         <div className="pad"><Skeleton rows={3} height={90} /></div>
       ) : sorted.length === 0 ? (
         failed ? (
           <Empty label="Could not load the Hall of Fame" hint="Check your connection and reload the page." />
-        ) : (
+        ) : (isAwards && archiveShown.length > 0) ? null : (
           <Empty
             label={q ? 'No inductee matches your search' : `No ${CATEGORIES.find((c) => c.value === category)?.label.toLowerCase()} yet`}
             hint={q ? 'Check the spelling or clear the search.' : 'Inductees are added by the Arab Swim team. The other categories show who is already in.'}
@@ -209,7 +270,62 @@ export default function HallOfFame() {
         </div>
       )}
       {editing && <EditInductee inductee={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {archiveEdit && <ArchivePostModal post={archiveEdit} defaultYear={activeYear} onClose={() => setArchiveEdit(null)} onSaved={() => { setArchiveEdit(null); loadArchive() }} />}
     </div>
+  )
+}
+
+function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
+  const isEdit = !!post.id
+  const [f, setF] = useState({
+    year: String(post.year || defaultYear || new Date().getFullYear()),
+    title: post.title || '', body: post.body || '',
+  })
+  const [pdf, setPdf] = useState(null)
+  const [cover, setCover] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const save = async (e) => {
+    e.preventDefault()
+    if (!f.title.trim() || !f.year || saving) return
+    setSaving(true); setError('')
+    try {
+      const fd = new FormData()
+      fd.append('year', f.year)
+      fd.append('title', f.title.trim())
+      fd.append('body', f.body)
+      if (pdf) fd.append('pdf', pdf)
+      if (cover) fd.append('cover', cover)
+      if (isEdit) await updateAwardArchive(post.id, fd)
+      else await createAwardArchive(fd)
+      onSaved()
+    } catch (e2) {
+      setError(e2.response?.data?.error || Object.values(e2.response?.data || {}).flat().join(' ') || 'Could not save the post.')
+    } finally { setSaving(false) }
+  }
+  return (
+    <Modal title={isEdit ? `Edit ${post.year} award post` : 'Add a past award year'} onClose={onClose} width={520}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
+          <label className="awv-field"><span>Year</span>
+            <input className="input" type="number" inputMode="numeric" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>
+          <label className="awv-field"><span>Title</span>
+            <input className="input" autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Arabswim Awards 2022" /></label>
+        </div>
+        <label className="awv-field"><span>Post (the write-up)</span>
+          <textarea className="input" rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} style={{ resize: 'vertical', lineHeight: 1.6 }} /></label>
+        <label className="awv-field"><span>PDF (results / programme){isEdit && post.pdf_url ? ' — a new file replaces the current one' : ''}</span>
+          <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdf(e.target.files?.[0] || null)} /></label>
+        {isEdit && post.pdf_url && !pdf && <a href={mediaUrl(post.pdf_url)} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Current PDF →</a>}
+        <div className="awv-field"><span>Cover image (optional)</span>
+          <CropUpload key={post.id || 'new'} kind="cover" current={post.cover_url} onChange={setCover} /></div>
+        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--asw-slow)' }}>{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={!f.title.trim() || !f.year || saving}>{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add post'}</button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

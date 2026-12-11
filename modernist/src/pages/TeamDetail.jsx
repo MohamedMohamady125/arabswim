@@ -1001,6 +1001,8 @@ export default function TeamDetail() {
   const [countryNews, setCountryNews] = useState([])
   const [medalistsAll, setMedalistsAll] = useState(false) // Medals tab: full list vs top 15
   const [medalLogOpen, setMedalLogOpen] = useState(false) // Medals tab: flat log of every medal
+  const [medSwimmer, setMedSwimmer] = useState('') // Medals log filter: by swimmer
+  const [medTeam, setMedTeam] = useState('') // Medals log filter: by club / entity
   const [notice, setNotice] = useState('') // Peak-End Rule: short confirmation after a save
   const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(''), 4000) }
 
@@ -1892,16 +1894,46 @@ export default function TeamDetail() {
                 <span>All medals · {medals.length}</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transition: 'transform .18s ease', transform: medalLogOpen ? 'rotate(180deg)' : 'none' }}><path d="m6 9 6 6 6-6" /></svg>
               </button>
-              {medalLogOpen && (
-                <div className="table-scroll" style={{ borderTop: '1px solid var(--color-neutral-300)' }}>
+              {medalLogOpen && (() => {
+                const swOpts = [...new Map(medals.filter((m) => m.swimmer_id).map((m) => [String(m.swimmer_id), m.swimmer_name])).entries()]
+                  .map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+                const teamOpts = [...new Set(medals.map((m) => (m.team || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+                const rows = [...medals]
+                  .filter((m) => (!medSwimmer || String(m.swimmer_id) === medSwimmer) && (!medTeam || (m.team || '').trim() === medTeam))
+                  .sort((a, b) => (b.championship_date || '').localeCompare(a.championship_date || ''))
+                return (
+                <div style={{ borderTop: '1px solid var(--color-neutral-300)' }}>
+                  <div className="rec-filters" style={{ margin: 0, border: 0, borderBottom: '1px solid var(--color-neutral-300)' }}>
+                    <div className="rec-filter-grp">
+                      <span className="rec-filter-lbl">Swimmer</span>
+                      <select aria-label="Filter medals by swimmer" className="rec-select" value={medSwimmer} onChange={(e) => setMedSwimmer(e.target.value)}>
+                        <option value="">All swimmers</option>
+                        {swOpts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </div>
+                    {teamOpts.length > 1 && (
+                      <div className="rec-filter-grp">
+                        <span className="rec-filter-lbl">Club</span>
+                        <select aria-label="Filter medals by club" className="rec-select" value={medTeam} onChange={(e) => setMedTeam(e.target.value)}>
+                          <option value="">All clubs</option>
+                          {teamOpts.map((t) => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <span className="asw-num" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: 'var(--color-neutral-700)' }}>{rows.length} {rows.length === 1 ? 'medal' : 'medals'}</span>
+                    {(medSwimmer || medTeam) && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setMedSwimmer(''); setMedTeam('') }}>Clear</button>}
+                  </div>
+                  {rows.length === 0 ? <div style={{ padding: '18px 16px' }}><Empty label="No medals match these filters" hint="Try another swimmer or club, or clear the filters." /></div> : (
+                  <div className="table-scroll">
                   <table className="table">
-                    <thead><tr><th style={{ width: 40 }}><span className="sr-only">Medal</span></th><th>Event</th><th>Swimmer</th><th style={{ textAlign: 'right' }}>Time</th><th>Championship</th><th>Date</th></tr></thead>
+                    <thead><tr><th style={{ width: 40 }}><span className="sr-only">Medal</span></th><th>Event</th><th>Swimmer</th><th>Club</th><th style={{ textAlign: 'right' }}>Time</th><th>Championship</th><th>Date</th></tr></thead>
                     <tbody>
-                      {[...medals].sort((a, b) => (b.championship_date || '').localeCompare(a.championship_date || '')).map((m) => (
+                      {rows.map((m) => (
                         <tr key={m.id}>
                           <td>{medalBadge(m.medal_type)}</td>
                           <td style={{ fontWeight: 600 }}>{m.event_name || '—'}</td>
                           <td><SwimmerLink id={m.swimmer_id} name={m.swimmer_name} pad={false} /></td>
+                          <td className="text-muted">{m.team || '—'}</td>
                           <td className="asw-num" style={{ textAlign: 'right', fontWeight: 700 }}>{m.time || '—'}</td>
                           <td className="text-muted">{m.championship_name || '—'}</td>
                           <td className="text-muted">{formatDate(m.championship_date)}</td>
@@ -1909,8 +1941,11 @@ export default function TeamDetail() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
+                  )}
                 </div>
-              )}
+                )
+              })()}
             </div>
           )}
         </div>

@@ -387,13 +387,13 @@ a.hr-name:hover { text-decoration: underline; }
   .pg-sessions { grid-template-columns: 1fr; }
   .pg-title { font-size: 18px; }
   .pg-cols { display: none; }
-  .pg-row { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "n ev st" "n meta st"; column-gap: 10px; row-gap: 4px; padding: 9px 12px; min-height: 52px; }
+  .pg-row { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "n ev gen" "n cat st"; column-gap: 10px; row-gap: 6px; padding: 11px 12px; min-height: 56px; }
   .pg-card-head { padding: 10px 12px; }
-  .pg-n { grid-area: n; align-self: start; padding-top: 2px; }
-  .pg-ev { grid-area: ev; }
-  .pg-cat { grid-area: meta; }
-  .pg-g { grid-area: meta; justify-self: end; }
-  .pg-st { grid-area: st; }
+  .pg-n { grid-area: n; align-self: center; }
+  .pg-ev { grid-area: ev; align-self: center; }
+  .pg-cat { grid-area: cat; justify-self: start; text-align: left; align-self: center; }
+  .pg-g { grid-area: gen; justify-self: end; align-self: center; min-width: 0; }
+  .pg-st { grid-area: st; justify-self: end; align-self: center; }
   .pg-st-0 { display: none; }
   .pg-day { min-width: 118px; padding: 9px 12px; }
 }

@@ -2574,7 +2574,7 @@ export default function CountryProfile({ arabFed = false }) {
             {topRecords.length > 0 && (<>
             {secTitle(arabFed ? 'Arab Record Holders' : 'Record Holders')}
             <RecordTicker items={topRecords} renderItem={(r, i) => (
-                <div key={i} style={{ width: TICKER_CARD, flexShrink: 0, borderRadius: 0, overflow: 'hidden', textAlign: 'center', background: 'var(--color-neutral-100)', boxShadow: '0 1px 3px color-mix(in srgb, var(--color-box-top) 12%, transparent)', display: 'flex', flexDirection: 'column' }}>
+                <div key={i} style={{ width: TICKER_CARD, flexShrink: 0, borderRadius: 0, textAlign: 'center', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
                   {/* Large circular portrait, no ring */}
                   <div style={{ padding: '22px 0 8px' }}>
                     <div style={{ width: 200, height: 200, borderRadius: '50%', background: 'var(--asw-portrait-bg)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>

@@ -1572,7 +1572,7 @@ export default function TeamDetail() {
                     ? { display: 'flex', width: 'max-content', animationDuration: `${Math.max(topRecords.length * 5, 25)}s` }
                     : { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', rowGap: 18 }}>
                 {(topRecords.length >= 4 ? [...topRecords, ...topRecords] : topRecords).map((r, i) => (
-                  <div key={i} style={{ width: 235, marginRight: 18, flexShrink: 0, borderRadius: 0, overflow: 'hidden', textAlign: 'center', background: '#fff', boxShadow: '0 1px 3px color-mix(in srgb, var(--color-box-top) 12%, transparent)', display: 'flex', flexDirection: 'column' }}>
+                  <div key={i} style={{ width: 235, marginRight: 18, flexShrink: 0, borderRadius: 0, textAlign: 'center', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ padding: '22px 0 8px' }}>
                       <div style={{ width: photoById[r.swimmer_id] ? 200 : 110, height: photoById[r.swimmer_id] ? 200 : 110, borderRadius: '50%', background: photoById[r.swimmer_id] ? 'var(--asw-portrait-bg)' : 'var(--color-accent-100)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
                         {photoById[r.swimmer_id] ? <Pic kind="person" w={320} src={photoById[r.swimmer_id]} /> : <span className="ap-initials-fill" style={{ fontSize: 32 }}>{acronym(r.swimmer_name).slice(0, 2)}</span>}

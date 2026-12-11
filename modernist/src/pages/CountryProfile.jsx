@@ -1555,7 +1555,7 @@ function StatisticsTab({ profile, country, topSwimmers, topMedalists, records, m
       return seg
     })
     return (
-      <div className="m-donut" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <div className="m-donut" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', gap: 16 }}>
         <div className="m-donut-pie" style={{ position: 'relative', width: 150, height: 150, flexShrink: 0 }}>
           <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}
             role="img" aria-label={`${total} ${centerLabel}: ${segs.map((s) => `${s.label} ${s.count} (${s.pct}%)`).join(', ')}`}>
@@ -2527,11 +2527,11 @@ export default function CountryProfile({ arabFed = false }) {
             {topRecords.length > 0 && (<>
             {secTitle(arabFed ? 'Arab Record Holders' : 'Record Holders')}
             <RecordTicker items={topRecords} renderItem={(r, i) => (
-                <div key={i} style={{ width: TICKER_CARD, flexShrink: 0, borderRadius: 0, overflow: 'hidden', textAlign: 'center', background: 'var(--color-neutral-100)', border: '1px solid var(--color-divider)', display: 'flex', flexDirection: 'column' }}>
-                  {/* Circular photo with navy ring */}
-                  <div style={{ padding: '24px 0 8px' }}>
-                    <div style={{ width: 165, height: 165, borderRadius: '50%', background: 'var(--color-neutral-300)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', border: '4px solid var(--color-accent-800)', overflow: 'hidden' }}>
-                      {r.swimmer_photo ? <Pic kind="person" w={160} src={r.swimmer_photo} /> : <Waves size={22} aria-hidden="true" />}
+                <div key={i} style={{ width: TICKER_CARD, flexShrink: 0, borderRadius: 0, overflow: 'hidden', textAlign: 'center', background: 'var(--color-neutral-100)', boxShadow: '0 1px 3px color-mix(in srgb, var(--color-box-top) 12%, transparent)', display: 'flex', flexDirection: 'column' }}>
+                  {/* Large circular portrait, no ring */}
+                  <div style={{ padding: '22px 0 8px' }}>
+                    <div style={{ width: 200, height: 200, borderRadius: '50%', background: 'var(--asw-portrait-bg)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
+                      {r.swimmer_photo ? <Pic kind="person" w={320} src={r.swimmer_photo} /> : <Waves size={22} aria-hidden="true" />}
                     </div>
                   </div>
                   <div style={{ padding: '12px 12px 14px' }}>

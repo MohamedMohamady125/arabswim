@@ -486,10 +486,10 @@ figure { margin: 0; }
   /* demographics donuts: inside .m-zoom (0.75) the default 150px pie and
      11.5px legend render too small on phone — scale the whole block up so
      the writing stays readable */
-  .m-donut { gap: 22px !important; padding: 6px 0; }
-  .m-donut .m-donut-pie { width: 185px !important; height: 185px !important; }
-  .m-donut-legend { min-width: 185px !important; gap: 8px !important; }
-  .m-donut-legend > span { font-size: 16px !important; }
+  .m-donut { gap: 18px !important; padding: 6px 0; }
+  .m-donut .m-donut-pie { width: 150px !important; height: 150px !important; }
+  .m-donut-legend { min-width: 0 !important; gap: 8px !important; }
+  .m-donut-legend > span { font-size: 15px !important; }
   .m-donut-legend .m-donut-dot { width: 14px !important; height: 14px !important; }
   .m-donut-legend .m-donut-pct { width: 46px !important; }
   /* shuffled highlight boxes: full-width stacked cards on phone — aligned,

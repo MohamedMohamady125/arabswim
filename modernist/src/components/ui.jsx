@@ -57,7 +57,7 @@ export function PageHead({ kicker, title, sub, children }) {
   return (
     <div className="pad-lg rule-b">
       {kicker && <div className="kicker" style={{ marginBottom: 6 }}>{kicker}</div>}
-      <h1 style={{ margin: 0, letterSpacing: '-0.03em' }}>{title}</h1>
+      <h1 className="pagehead-h1" style={{ margin: 0, letterSpacing: '-0.03em' }}>{title}</h1>
       {sub && <div style={{ fontSize: 13, color: 'var(--color-neutral-700)', marginTop: 8 }}>{sub}</div>}
       {children}
     </div>

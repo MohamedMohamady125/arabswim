@@ -352,6 +352,9 @@ figure { margin: 0; }
 .hair-b { border-bottom: 1px solid var(--color-divider); }
 .pad { padding: 24px 32px; }
 .pad-lg { padding: 16px 32px; }
+/* list/data pages: compact title so filters + first rows sit above the fold */
+.pagehead-h1 { font-size: 30px; }
+@media (max-width: 640px) { .pagehead-h1 { font-size: 22px; } }
 .bleed { margin: -24px -32px; }
 
 /* — section header row — */
@@ -1057,7 +1060,7 @@ label.btn:focus-within { outline: 2px solid var(--color-accent-2); outline-offse
 .content-nav-group { flex: 1 1 0; min-width: 0; padding: 9px 20px 9px 24px; border-right: 1px solid var(--color-divider); }
 .content-nav-group:first-child { padding-left: 32px; }
 .content-nav-group:last-child { border-right: none; padding-right: 32px; }
-.content-nav-group a { overflow-wrap: anywhere; line-height: 1.5; padding: 2.5px 0; }
+.content-nav-group a { overflow-wrap: anywhere; line-height: 1.35; padding: 1px 0; }
 .content-drawer { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .content-signin { color: var(--color-bg); font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px; white-space: nowrap; }
 .content-signin:hover { text-decoration: underline; }

@@ -10,7 +10,7 @@ import { getCountries, getEvents } from '../api/core'
 import { searchSwimmers } from '../api/swimmers'
 import Flag from '../components/Flag'
 import { PageHead, Loading, Empty, Stepper, Seg } from '../components/ui'
-import { formatDate, poolLabel } from '../utils'
+import { formatDate, poolLabel, MONTHS_FULL } from '../utils'
 
 /* Catalogue-driven report wizard (boss's ARABSWIM_Reports deck, pages 1-6):
    three steps — section grid → question + filters → answer — every number
@@ -282,6 +282,32 @@ const POSTER_HEADWORD = {
   swimmers: 'SWIMMERS', most: 'MOST', last: 'LATEST', first: 'FIRSTS',
 }
 
+// "AS OF 31 OCTOBER 2026" — the template writes dates long and uppercase
+function posterLongDate(iso) {
+  const d = new Date(String(iso).length === 10 ? `${iso}T00:00:00` : iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getDate()} ${MONTHS_FULL[d.getMonth()].toUpperCase()} ${d.getFullYear()}`
+}
+
+// Bar dates are numeric DD/MM/YYYY in the template
+function posterShortDate(iso) {
+  const d = new Date(String(iso).length === 10 ? `${iso}T00:00:00` : iso)
+  if (Number.isNaN(d.getTime())) return String(iso)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`
+}
+
+// A line must never wrap or clip: measure the real rendered width and
+// shrink the font until it fits. 3% head-room covers letter-spacing.
+let _measureCtx = null
+function fitPx(text, base, maxWidth, { weight = 800, family = 'Archivo, sans-serif', min = 6 } = {}) {
+  if (typeof document === 'undefined') return base
+  _measureCtx = _measureCtx || document.createElement('canvas').getContext('2d')
+  _measureCtx.font = `${weight} ${base}px ${family}`
+  const w = _measureCtx.measureText(String(text || '').toUpperCase()).width * 1.03
+  return w <= maxWidth ? base : Math.max(min, Math.floor((base * maxWidth / w) * 2) / 2)
+}
+
 // "Youssef RAMADAN" -> ["Youssef", "RAMADAN"] (surname = trailing caps words)
 function splitName(full) {
   const words = String(full || '').trim().split(/\s+/)
@@ -291,7 +317,7 @@ function splitName(full) {
   return [words.slice(0, i).join(' '), words.slice(i).join(' ')]
 }
 
-function PosterCell({ row, col }) {
+function PosterCell({ row, col, nameMax = 96 }) {
   // swimmer: flag + first name small over SURNAME bold, like the template
   if (col.key === 'swimmer' || col.type === 'swimmer') {
     const [first, last] = splitName(row.swimmer || cellValue(row, col))
@@ -299,20 +325,23 @@ function PosterCell({ row, col }) {
       <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
         {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0, flex: '1 1 0' }}>
-          {first && <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{first}</span>}
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, overflowWrap: 'anywhere' }}>{last || first}</span>
+          {first && <span style={{ fontSize: fitPx(first, 10, nameMax, { weight: 600, min: 6.5 }), fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{first}</span>}
+          <span style={{ fontSize: fitPx(last || first, 13, nameMax, { min: 6.5 }), fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{last || first}</span>
         </span>
       </span>
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: fitPx(row.country, 9.5, 50, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
     return <span className="asw-num" style={{ fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
   }
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
+  }
+  if (col.type === 'date' || /date|set on/i.test(col.label)) {
+    return <span className="asw-num" style={{ fontSize: 10.5, fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em' }}>{posterShortDate(row[col.key])}</span>
   }
   // meets and other text: condensed caps like the template's MEET column,
   // clamped to two lines so every bar keeps the template's height
@@ -342,17 +371,39 @@ function posterColumns(columns) {
 
 const POSTER_COL_WIDTH = { swimmer: null, time: 60, meet: 130, country: 62, date: 72, num: 46, text: 78 }
 
+function posterColWidth(c) {
+  return c.key === 'swimmer' || c.type === 'swimmer' ? null
+    : c.align === 'time' ? POSTER_COL_WIDTH.time
+    : c.align === 'num' ? POSTER_COL_WIDTH.num
+    : c.type === 'country' ? POSTER_COL_WIDTH.country
+    : /date|set on/i.test(c.label) ? POSTER_COL_WIDTH.date
+    : /meet|championship/i.test(c.label) ? POSTER_COL_WIDTH.meet
+    : POSTER_COL_WIDTH.text
+}
+
 function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, sectionId }) {
   const canvasRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
-  const asOf = formatDate(meta.updated || new Date().toISOString().slice(0, 10))
+  // Free width the swimmer column really gets: 496px table minus the rank
+  // column and every fixed column, minus cell padding, flag and gap
+  const nameMax = Math.max(60, 496 - 32 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
   const eventName = events?.find((e) => String(e.id) === String(values?.event))?.name || ''
   const course = values?.course || values?.pool || ''
-  const subtitle = [gender, eventName.toUpperCase()].filter(Boolean).join(' ')
+
+  // Every headline line starts from the chosen filters but stays editable:
+  // the exported poster says what the admin typed, never a guessed date.
+  // A date range filter beats the data's own last-result date.
+  const defaultAsOf = values?.date_to ? `AS OF ${posterLongDate(values.date_to)}`
+    : values?.date_from ? `SINCE ${posterLongDate(values.date_from)}`
+    : `AS OF ${posterLongDate(meta.updated || new Date().toISOString().slice(0, 10))}`
+  const [headline, setHeadline] = useState(`ARABSWIM ${POSTER_HEADWORD[sectionId] || 'REPORT'}`)
+  const [subtitle, setSubtitle] = useState([gender, eventName.toUpperCase()].filter(Boolean).join(' ') || report.title.toUpperCase())
+  const [asOfLine, setAsOfLine] = useState(defaultAsOf)
+  const [contextLine, setContextLine] = useState(filterSummary || '')
 
   const download = async () => {
     if (!canvasRef.current || downloading) return
@@ -379,6 +430,21 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
           <Download size={15} /> {downloading ? 'Preparing…' : 'Download PNG (1080px, ready for IG)'}
         </button>
       </div>
+      {/* Tesler's Law: the filters prefill every line, the admin only edits
+          what the data got wrong. Blank a line to drop it from the poster. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8, maxWidth: 560, margin: '0 auto 14px' }}>
+        {[
+          ['Headline', headline, setHeadline],
+          ['Subtitle', subtitle, setSubtitle],
+          ['Date line', asOfLine, setAsOfLine],
+          ['Context line', contextLine, setContextLine],
+        ].map(([label, val, set]) => (
+          <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, fontWeight: 700, color: 'var(--color-neutral-700)', textAlign: 'left' }}>
+            {label}
+            <input className="input" style={{ height: 34, fontSize: 13 }} value={val} onChange={(e) => set(e.target.value)} />
+          </label>
+        ))}
+      </div>
       <div style={{ display: 'flex', justifyContent: 'center', overflowX: 'auto' }}>
         {/* fixed 540px canvas: the exported file is identical on phone and laptop */}
         <div ref={canvasRef} style={{
@@ -391,38 +457,36 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
             ARABSWIM
             <span style={{ width: 56, height: 2, background: '#0e2744' }} />
           </div>
-          <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: 52, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1, marginTop: 12, letterSpacing: '0.01em' }}>
-            ARABSWIM {POSTER_HEADWORD[sectionId] || 'REPORT'}
+          <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: fitPx(headline, 52, 492, { weight: 400, family: "Anton, sans-serif", min: 24 }), color: '#0b1526', textTransform: 'uppercase', lineHeight: 1, marginTop: 12, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+            {headline}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
-            <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: subtitle ? 26 : 20, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.1 }}>
-              {subtitle || report.title.toUpperCase()}
-            </span>
+            {subtitle.trim() && (
+              <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: fitPx(subtitle, 26, course ? 420 : 492, { weight: 400, family: "Anton, sans-serif", min: 14 }), color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+                {subtitle}
+              </span>
+            )}
             {course && (
               <span className="asw-num" style={{ background: POSTER_NAVY, color: '#fff', fontWeight: 800, fontSize: 13, padding: '3px 12px', borderRadius: 999, boxShadow: POSTER_BAR_SHADOW }}>
                 {course}
               </span>
             )}
           </div>
-          <div style={{ fontWeight: 800, letterSpacing: '0.22em', fontSize: 16, color: '#0e2744', margin: '12px 0 0', fontFamily: 'var(--font-heading)' }}>
-            AS OF {asOf.toUpperCase()}
-          </div>
-          {filterSummary && (
+          {asOfLine.trim() && (
+            <div style={{ fontWeight: 800, letterSpacing: '0.22em', fontSize: 16, color: '#0e2744', margin: '12px 0 0', fontFamily: 'var(--font-heading)', textTransform: 'uppercase' }}>
+              {asOfLine}
+            </div>
+          )}
+          {contextLine.trim() && (
             <div style={{ fontWeight: 700, fontSize: 12.5, color: '#14365c', marginTop: 6 }}>
-              {report.title} · {filterSummary}
+              {contextLine}
             </div>
           )}
           <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 14 }}>
             <colgroup>
               <col style={{ width: 32 }} />
               {columns.map((c) => {
-                const w = c.key === 'swimmer' || c.type === 'swimmer' ? null
-                  : c.align === 'time' ? POSTER_COL_WIDTH.time
-                  : c.align === 'num' ? POSTER_COL_WIDTH.num
-                  : c.type === 'country' ? POSTER_COL_WIDTH.country
-                  : /date|set on/i.test(c.label) ? POSTER_COL_WIDTH.date
-                  : /meet|championship/i.test(c.label) ? POSTER_COL_WIDTH.meet
-                  : POSTER_COL_WIDTH.text
+                const w = posterColWidth(c)
                 return <col key={c.key} style={w ? { width: w } : undefined} />
               })}
             </colgroup>
@@ -434,6 +498,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
                     fontFamily: 'var(--font-heading)', fontWeight: 800,
                     padding: '9px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
                     borderRadius: i === 0 ? '9px 0 0 9px' : i === arr.length - 1 ? '0 9px 9px 0' : 0,
+                    ...(i > 0 ? { borderLeft: '1px solid rgba(255,255,255,0.16)' } : {}),
                   }}>{h}</th>
                 ))}
               </tr>
@@ -445,11 +510,12 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
                   {columns.map((c, j) => (
                     <td key={c.key} style={{
                       ...posterCell(),
-                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden', whiteSpace: 'normal' } : {}),
+                      borderLeft: '1px solid rgba(255,255,255,0.16)',
+                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden' } : {}),
                       ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
                       ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
                     }}>
-                      <PosterCell row={r} col={c} />
+                      <PosterCell row={r} col={c} nameMax={nameMax} />
                     </td>
                   ))}
                 </tr>
@@ -474,7 +540,7 @@ function posterCell() {
   return {
     background: POSTER_NAVY,
     color: 'rgba(255,255,255,0.92)',
-    padding: '8px 6px', whiteSpace: 'nowrap',
+    padding: '8px 6px', whiteSpace: 'nowrap', overflow: 'hidden',
     boxShadow: POSTER_BAR_SHADOW,
     textAlign: 'center', verticalAlign: 'middle',
   }
@@ -491,6 +557,7 @@ export default function Reports() {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState('table')
+  const [runCount, setRunCount] = useState(0) // keys the poster so edited lines reset per run
 
   // Lookups shared by every filter form
   const [countries, setCountries] = useState([])
@@ -549,7 +616,7 @@ export default function Reports() {
     setRunning(true); setError('')
     const params = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ''))
     runReport(report.section, report.id, params)
-      .then((res) => setResult(res.data))
+      .then((res) => { setResult(res.data); setRunCount((c) => c + 1) })
       .catch((err) => setError(err.response?.data?.error || 'Could not run this report.'))
       .finally(() => setRunning(false))
   }
@@ -691,7 +758,8 @@ export default function Reports() {
           {result.rows.length === 0 ? (
             <Empty label="No results for these filters" hint="Loosen a filter and run it again." />
           ) : view === 'poster' ? (
-            <AnswerPoster report={report} rows={result.rows} columns={result.columns}
+            <AnswerPoster key={`${report.section}:${report.id}:${runCount}`}
+              report={report} rows={result.rows} columns={result.columns}
               meta={result.meta} filterSummary={filterSummary}
               values={values} events={events} sectionId={section?.id} />
           ) : (

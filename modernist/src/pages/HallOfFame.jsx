@@ -396,6 +396,9 @@ function AddInductee({ category, onAdded }) {
   const [added, setAdded] = useState('')
   const boxRef = useRef(null)
 
+  // switching category keeps the form but the old "added to X" note would lie
+  useEffect(() => { setAdded(''); setError('') }, [category])
+
   useEffect(() => {
     if (!query.trim() || picked) { setResults([]); return }
     const t = setTimeout(() => {

@@ -2290,7 +2290,10 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
                 className={r.is_relay_team ? 'rb-card asw-fade-up' : 'rb-card asw-fade-up row-link'}
                 style={{
                   borderLeft: `4px solid ${c}`,
-                  background: `color-mix(in srgb, ${c} 5%, var(--color-bg))`,
+                  background: 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)',
+                  borderRadius: 14,
+                  boxShadow: '0 12px 24px -8px rgba(4,13,28,0.65), 0 2px 5px rgba(4,13,28,0.45), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.38)',
+                  color: '#fff',
                   cursor: r.is_relay_team ? 'default' : 'pointer',
                   animationDelay: `${Math.min(i * 40, 320)}ms`,
                 }}
@@ -2299,7 +2302,7 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
                 {/* Line 1 — event + gender + new time */}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.02em', whiteSpace: 'nowrap', color: '#fff' }}>
                       {r.event_name}
                     </span>
                     <span className={`tag ${r.gender === 'F' ? 'tag-accent-2' : r.gender === 'X' ? 'tag-neutral' : 'tag-accent'}`} style={{ flex: 'none' }}>
@@ -2312,12 +2315,12 @@ function RecordsBrokenTab({ meetId, arabOnly }) {
                 {/* Line 2 — swimmer / team */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                   <Flag code={r.nationality_code} name={r.swimmer_name} />
-                  <span style={{ fontWeight: 700, fontSize: 14 }}>{r.swimmer_name}</span>
+                  <span style={{ fontWeight: 700, fontSize: 14, color: '#fff' }}>{r.swimmer_name}</span>
                 </div>
                 {/* Line 3 — previous record (tinted inset for contrast) */}
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 10, padding: '7px 10px', borderRadius: 'var(--radius-sm, 6px)', background: 'color-mix(in srgb, var(--color-box-top) 6%, transparent)', fontSize: 12, color: 'var(--color-neutral-700)' }}>
-                  <span className="micro" style={{ flex: 'none' }}>Previous</span>
-                  <span className="asw-time" style={{ fontWeight: 700 }}>{r.previous_time}</span>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 10, padding: '7px 10px', borderRadius: 'var(--radius-sm, 6px)', background: 'rgba(255,255,255,0.08)', fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>
+                  <span className="micro" style={{ flex: 'none', color: 'rgba(255,255,255,0.6)' }}>Previous</span>
+                  <span className="asw-time" style={{ fontWeight: 700, color: '#fff' }}>{r.previous_time}</span>
                   <span className="asw-num" style={{ color: 'var(--asw-fast, var(--asw-fast))', fontWeight: 700 }}>
                     −{(r.improvement_centiseconds / 100).toFixed(2)}s
                   </span>

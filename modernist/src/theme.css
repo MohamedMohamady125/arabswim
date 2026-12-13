@@ -351,7 +351,7 @@ figure { margin: 0; }
 .rule-r { border-right: 2px solid var(--color-divider); }
 .hair-b { border-bottom: 1px solid var(--color-divider); }
 .pad { padding: 24px 32px; }
-.pad-lg { padding: 28px 32px; }
+.pad-lg { padding: 16px 32px; }
 .bleed { margin: -24px -32px; }
 
 /* — section header row — */
@@ -967,7 +967,7 @@ label.btn { position: relative; }
 label.btn:focus-within { outline: 2px solid var(--color-accent-2); outline-offset: 2px; }
 
 /* ---------- Laws of UX shared patterns (components/ui.jsx) ---------- */
-.filterbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 32px; border-bottom: 1px solid var(--color-divider); background: var(--color-neutral-100); }
+.filterbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 9px 32px; border-bottom: 1px solid var(--color-divider); background: var(--color-neutral-100); }
 .filterbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; flex: 1 1 auto; }
 .filterbar-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--color-neutral-700); margin-left: auto; }
 .filterbar-clear, .showmore { font-size: 12px; min-height: 32px; }
@@ -1054,7 +1054,7 @@ label.btn:focus-within { outline: 2px solid var(--color-accent-2); outline-offse
 /* ═══ CONTENT group (Layout, 404, News, Media, Market, Login/Register, admin, importer) ═══ */
 /* header nav — Proximity: one column per group, groups sized by their link count */
 .content-nav { display: flex; }
-.content-nav-group { flex: 1 1 0; min-width: 0; padding: 14px 20px 14px 24px; border-right: 1px solid var(--color-divider); }
+.content-nav-group { flex: 1 1 0; min-width: 0; padding: 9px 20px 9px 24px; border-right: 1px solid var(--color-divider); }
 .content-nav-group:first-child { padding-left: 32px; }
 .content-nav-group:last-child { border-right: none; padding-right: 32px; }
 .content-nav-group a { overflow-wrap: anywhere; line-height: 1.5; padding: 2.5px 0; }
@@ -1221,13 +1221,13 @@ div.results-group-row { padding: 6px 8px !important; margin-top: 6px; }
 
 /* — Records page filters — every filter is a labelled group in a fixed place:
    the record book on its own row, gender / pool / age / country under it */
-.recfilters { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.recfilters { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
 .recfilters-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .recfilters-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); }
 .recfilters-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
 .recfilters .seg { display: flex; }
-.recfilters .seg-opt { justify-content: center; white-space: nowrap; min-height: 38px; }
-.recfilters .select { height: 38px; min-height: 38px; width: 100%; min-width: 150px; background-color: var(--color-bg); }
+.recfilters .seg-opt { justify-content: center; white-space: nowrap; min-height: 34px; }
+.recfilters .select { height: 34px; min-height: 34px; width: 100%; min-width: 150px; background-color: var(--color-bg); }
 .recfilters-country .select { min-width: 200px; }
 /* the seven books share one row equally on a laptop */
 .recfilters-book .seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 860px; }

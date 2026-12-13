@@ -3851,7 +3851,7 @@ export default function MeetDetail() {
               small toggle tucked in the tab row. Left = everyone, right = Arab. */}
           <div className="meet-scope-switch">
             <button type="button" className={`meet-scope-btn${!arabOnly ? ' is-active' : ''}`}
-              aria-pressed={!arabOnly} onClick={() => setArab(false)}>Championships</button>
+              aria-pressed={!arabOnly} onClick={() => setArab(false)}>All swimmers</button>
             <button type="button" className={`meet-scope-btn${arabOnly ? ' is-active' : ''}`}
               aria-pressed={arabOnly} onClick={() => setArab(true)}>Arab swimmers</button>
           </div>

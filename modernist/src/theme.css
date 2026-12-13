@@ -676,6 +676,29 @@ figure { margin: 0; }
 
 /* ── Quick Statistics home page ───────────────────────────────────────── */
 .qs-cards-8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+/* Overview stat boxes — navy 3D raised tiles (icon · divider · label/number) */
+.qs-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.qs-box {
+  display: flex; align-items: center; min-width: 0;
+  padding: 16px 20px; border-radius: 14px;
+  background: linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 12px 24px -8px rgba(4, 13, 28, 0.65),
+    0 2px 5px rgba(4, 13, 28, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.38);
+}
+.qs-box-ic { flex: none; display: inline-flex; width: 52px; justify-content: center; color: #fff; opacity: 0.92; }
+.qs-box-body {
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+  padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+.qs-box-label {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+  line-height: 1.15; color: rgba(255, 255, 255, 0.84);
+}
+.qs-box-val { font-family: var(--font-heading); font-weight: 800; font-size: 34px; line-height: 1; color: #fff; }
 .qs-cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
 .qs-perf-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .qs-perf-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -686,6 +709,7 @@ figure { margin: 0; }
 .qs-panel-title { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-800); margin-bottom: 12px; }
 @media (max-width: 900px) {
   .qs-cards-8 { grid-template-columns: repeat(2, 1fr); }
+  .qs-boxes { grid-template-columns: repeat(2, 1fr); }
   .qs-cols-3, .qs-main-2, .qs-perf-2, .qs-rec-charts { grid-template-columns: 1fr; }
   .qs-perf-6 { grid-template-columns: repeat(2, 1fr); }
   .qs-rec-counters { grid-template-columns: repeat(3, 1fr); }

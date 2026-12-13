@@ -261,6 +261,20 @@ function StatChip({ icon: Icon, value, label, sub, standout = false }) {
   )
 }
 
+/* Overview stat box — navy 3D raised tile (icon · divider · label over number),
+   matching the supplied share-poster design. */
+function StatBox({ icon: Icon, value, label }) {
+  return (
+    <div className="qs-box">
+      <span className="qs-box-ic"><Icon size={30} strokeWidth={1.6} aria-hidden="true" /></span>
+      <span className="qs-box-body">
+        <span className="qs-box-label">{label}</span>
+        <span className="qs-box-val asw-num">{value}</span>
+      </span>
+    </div>
+  )
+}
+
 function LegendDot({ color, children }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600 }}>
@@ -363,8 +377,8 @@ export default function QuickStatsView({ data, stars, pad = false, medalsLink = 
           {headlineChips.map((c) => <StatChip key={c.label} {...c} />)}
         </div>
       ) : (
-        <div className="qs-cards-8">
-          {chips.map(([Icon, value, label], i) => <StatChip key={label} icon={Icon} value={value} label={label} color={i % 2 ? GOLD : NAVY} />)}
+        <div className="qs-boxes">
+          {chips.map(([Icon, value, label]) => <StatBox key={label} icon={Icon} value={value} label={label} />)}
         </div>
       )}
 

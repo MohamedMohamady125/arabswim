@@ -53,7 +53,7 @@ class Coach(models.Model):
     linkedin = models.URLField(blank=True, default='')
 
     # Status
-    is_available = models.BooleanField(default=True,
+    is_available = models.BooleanField(default=False,
         help_text='Currently open to new opportunities')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

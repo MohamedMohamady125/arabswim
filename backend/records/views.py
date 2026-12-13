@@ -388,6 +388,10 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
                 base = base.filter(event__stroke='Open Water')
             else:
                 base = base.filter(championship__pool=pool).exclude(event__stroke='Open Water')
+            # Records only exist for standard competition distances (no 25 m etc.).
+            from .standards import standard_event_ids
+            std_ids = standard_event_ids(pool)
+            base = base.filter(event_id__in=std_ids)
             rows = list(base.values(
                 'event_id', 'event__name', 'event__sort_order', 'event__distance',
                 'swimmer_id', 'nationality_id', 'nationality__region',
@@ -401,7 +405,8 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
             # Lead-in split times compete for the SHORTER event's record
             # (first 50 of a 100 — rule 2026-11-04)
             from .models import IntermediateTime
-            for ir in IntermediateTime.objects.filter(result__in=base).values(
+            for ir in IntermediateTime.objects.filter(
+                    result__in=base, event_id__in=std_ids).values(
                 'event_id', 'event__name', 'event__sort_order', 'event__distance',
                 'result__swimmer_id', 'result__nationality_id',
                 'result__nationality__region', 'result__age_at_competition',
@@ -524,6 +529,10 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
             else:
                 own = own.filter(championship__pool=pool).exclude(event__stroke='Open Water')
                 others = others.filter(championship__pool=pool).exclude(event__stroke='Open Water')
+
+            # Records only exist for standard competition distances (no 25 m etc.).
+            from .standards import standard_event_ids
+            own = own.filter(event_id__in=standard_event_ids(pool))
 
             bests = (
                 own
@@ -713,6 +722,11 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
         # recognised for record purposes
         qs = qs.exclude(event__is_relay=True, event__distance__lt=400)
 
+        # Records only exist for standard competition distances (no 25 m etc.).
+        from .standards import standard_event_ids
+        std_ids = standard_event_ids(pool)
+        qs = qs.filter(event_id__in=std_ids)
+
         # For each (event, gender): find the minimum time
         best_per_event = (
             qs.values('event_id', 'swimmer__sex')
@@ -763,7 +777,8 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
         # shorter standard distance competes for that shorter event's record
         # (the first 50 of a 100 can beat the 50 record — rule 2026-11-04).
         from .models import IntermediateTime
-        iqs = IntermediateTime.objects.filter(result__in=qs).select_related(
+        iqs = IntermediateTime.objects.filter(
+            result__in=qs, event_id__in=std_ids).select_related(
             'event', 'result', 'result__swimmer', 'result__nationality',
             'result__swimmer__nationality', 'result__event',
             'result__championship', 'result__championship__country')

@@ -119,6 +119,14 @@ def check_and_update_records(result):
         for it in sync_intermediate_times(result):
             candidates.append((it.event, it.time_centiseconds))
 
+    # Records only exist for standard competition distances. Drop any candidate
+    # (the swim itself or a lead-in split) swum at a non-standard distance — a
+    # 25 m split, say — so it can never mint a record.
+    from .standards import is_standard_event
+    candidates = [(e, c) for (e, c) in candidates if is_standard_event(e, pool)]
+    if not candidates:
+        return []
+
     broken = []
     for cand_event, cand_cs in candidates:
         for scope, country_id in scopes:

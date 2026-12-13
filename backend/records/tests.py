@@ -428,3 +428,64 @@ class ResultSwimDateTests(TestCase):
         auto.refresh_from_db(); manual.refresh_from_db()
         self.assertEqual(auto.result_date, date(2026, 11, 21))   # corrected to the program day
         self.assertEqual(manual.result_date, date(2026, 11, 19))  # manual untouched
+
+
+class StandardDistanceGuardTests(_Fixture):
+    """Non-standard distances (e.g. 25 m) are never record-eligible."""
+
+    def test_25m_swim_never_produces_a_record(self):
+        from core.models import Event
+        e25 = Event.objects.create(name='25 M Freestyle', distance=25,
+                                   stroke='Freestyle', sort_order=0)
+        r = Result.objects.create(
+            championship=self.champ, event=e25, swimmer=self.swimmer,
+            nationality=self.tun, time_centiseconds=1200, round_type='Finals')
+        broken = check_and_update_records(r)
+        self.assertEqual(broken, [])
+        self.assertFalse(Record.objects.filter(event=e25).exists())
+
+    def test_25m_split_of_50_free_does_not_mint_a_25m_record(self):
+        # A 50 free stored with a 25 m split must still set the 50 record but
+        # never a 25 m record, even when a 25 M event row exists.
+        from core.models import Event
+        Event.objects.create(name='25 M Freestyle', distance=25,
+                             stroke='Freestyle', sort_order=0)
+        r = self._result(self.e50, 2600, [
+            {'distance': 25, 'time': '12.50'},
+            {'distance': 50, 'time': '13.50'},
+        ])
+        check_and_update_records(r)
+        self.assertTrue(Record.objects.filter(event=self.e50).exists())
+        self.assertFalse(Record.objects.filter(event__distance=25).exists())
+
+    def test_is_standard_event_helper(self):
+        from records.standards import is_standard_event
+        self.assertTrue(is_standard_event(self.e50))         # 50 free
+        self.assertFalse(is_standard_event(
+            Event.objects.create(name='25 M Backstroke', distance=25,
+                                 stroke='Backstroke', sort_order=0)))
+        self.assertFalse(is_standard_event(
+            Event.objects.create(name='75 M Freestyle', distance=75,
+                                 stroke='Freestyle', sort_order=0)))
+        # 100 IM is short-course only
+        imev = Event.objects.create(name='100 M Individual Medley', distance=100,
+                                    stroke='Individual Medley', sort_order=0)
+        self.assertFalse(is_standard_event(imev, pool='LCM'))
+        self.assertTrue(is_standard_event(imev, pool='SCM'))
+
+    def test_nonstandard_records_qs_finds_bad_rows(self):
+        from records.standards import nonstandard_records_qs
+        from datetime import date
+        e25 = Event.objects.create(name='25 M Freestyle', distance=25,
+                                   stroke='Freestyle', sort_order=0)
+        bad = Record.objects.create(swimmer=self.swimmer, event=e25,
+                                    record_type='ARAB', pool='LCM',
+                                    time_centiseconds=1200,
+                                    result_date=date(2026, 1, 10), source='AUTO')
+        good = Record.objects.create(swimmer=self.swimmer, event=self.e50,
+                                     record_type='ARAB', pool='LCM',
+                                     time_centiseconds=2600,
+                                     result_date=date(2026, 1, 10), source='AUTO')
+        ids = set(nonstandard_records_qs().values_list('id', flat=True))
+        self.assertIn(bad.id, ids)
+        self.assertNotIn(good.id, ids)

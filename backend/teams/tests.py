@@ -46,6 +46,9 @@ class NationalTeamCountryTests(TestCase):
 class AutoDedupeTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        # Migration 0008 seeds the countryless "Arab Swimming Federation"
+        # board team; these tests count absolute Team rows.
+        Team.objects.filter(country__isnull=True).delete()
         cls.country = Country.objects.create(name='Bahrain', code='BRN', region='GCC')
         cls.event = Event.objects.create(name='100 M Freestyle', distance=100,
                                          stroke='Freestyle', is_relay=False)
@@ -184,6 +187,9 @@ class RelayImportSquadNumberTests(TestCase):
 class StripTeamNumbersCommandTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        # Migration 0008 seeds the countryless "Arab Swimming Federation"
+        # board team; these tests count absolute Team rows.
+        Team.objects.filter(country__isnull=True).delete()
         cls.country = Country.objects.create(name='Algeria', code='ALG', region='ARAB')
         cls.event = Event.objects.create(name='4x100 M Freestyle Relay', distance=100,
                                          stroke='Freestyle', is_relay=True)
@@ -396,6 +402,9 @@ class CleanupOrphanTeamsTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        # Migration 0008 seeds the countryless "Arab Swimming Federation"
+        # board team; these tests count absolute Team rows.
+        Team.objects.filter(country__isnull=True).delete()
         cls.country = Country.objects.create(name='France', code='FRA', region='OTHER')
         cls.arab = Country.objects.create(name='Algeria', code='ALG', region='ARAB')
 

@@ -39,9 +39,12 @@ export default function Join() {
       .then((res) => { if (alive) setInvite(res.data) })
       .catch((err) => {
         if (!alive) return
-        setMissing(err?.response?.status === 404
+        const status = err?.response?.status
+        setMissing(status === 404
           ? 'This link is not valid. Check that you copied all of it, or ask ArabSwim for a new one.'
-          : 'We could not reach the server. Check your connection and open the link again.')
+          : status === 429
+            ? 'Too many attempts from your network. Wait a minute and open the link again.'
+            : 'We could not reach the server. Check your connection and open the link again.')
       })
     return () => { alive = false }
   }, [token])
@@ -54,10 +57,12 @@ export default function Join() {
       setDone(true)
       login(res.data.access, res.data.refresh)
       // Peak-End: land on their own page, with the setup guide open
-      navigate(`${res.data.target.path}?welcome=1`, { replace: true })
+      // (the path may already carry a query, e.g. /coaches?id=3)
+      const path = res.data.target.path
+      navigate(`${path}${path.includes('?') ? '&' : '?'}welcome=1`, { replace: true })
     } catch (err) {
       const d = err?.response?.data
-      setErrors(d?.errors || { form: d?.error || 'We could not reach the server. Check your connection and try again.' })
+      setErrors(d?.errors || { form: d?.error || d?.detail || 'We could not reach the server. Check your connection and try again.' })
     } finally {
       setBusy(false)
     }

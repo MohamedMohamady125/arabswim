@@ -2,7 +2,7 @@ import re
 
 from rest_framework import viewsets, permissions
 from rest_framework.decorators import api_view, permission_classes, action, throttle_classes
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from django.contrib.auth import get_user_model
@@ -273,11 +273,22 @@ def _send_claim_email(claim, approved):
         logger.warning('Failed to send claim email to %s (claim #%s)', email, claim.pk, exc_info=True)
 
 
+class _PhotoRequestThrottle(UserRateThrottle):
+    """Each request can store a 15 MB file: cap how fast one account can
+    fill the volume (rate from settings: 'photo_request')."""
+    scope = 'photo_request'
+
+
 class PhotoRequestViewSet(viewsets.ModelViewSet):
     """Athletes submit profile photo changes; admin approves/rejects in bulk."""
     queryset = PhotoRequest.objects.select_related('swimmer', 'user')
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_throttles(self):
+        if self.action == 'create':
+            return [_PhotoRequestThrottle()]
+        return super().get_throttles()
 
     def get_permissions(self):
         if self.action in ('create',):

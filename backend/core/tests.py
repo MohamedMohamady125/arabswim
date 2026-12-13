@@ -806,6 +806,14 @@ class FeatureGateTests(TestCase):
             self.assertEqual(self._token_client('boss').get('/api/v1/coaches/').status_code, 200)
             # an ungated section is untouched
             self.assertEqual(self.anon.get('/api/v1/countries/').status_code, 200)
+            # a club account keeps its OWN hidden section (teams), so its
+            # page does not go dark on it — but not other hidden sections
+            SiteFeature.objects.update_or_create(key='teams', defaults={'enabled': False})
+            forget_cached_state()
+            club = self._token_client('o@x.com')
+            self.assertEqual(club.get('/api/v1/teams/').status_code, 200)
+            self.assertEqual(self.anon.get('/api/v1/teams/').status_code, 404)
+            self.assertEqual(club.get('/api/v1/coaches/').status_code, 404)
 
 
 class SeasonSquadTests(TestCase):

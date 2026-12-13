@@ -56,11 +56,16 @@ function RequireAdmin({ children }) {
   return isAdmin ? children : <Navigate to="/login" replace />
 }
 
-// Section hidden by a launch toggle: only admins can preview it
+// Section hidden by a launch toggle: only admins can preview it.
+// Exception: an owner account keeps its OWN section (a club its /teams page,
+// an academy its /academies page, an athlete their /swimmers page), otherwise
+// the pre-launch lock bounces them between / and their page forever.
+const OWNER_SECTION_FLAGS = { CLUB: 'teams', FEDERATION: 'teams', ACADEMY: 'academies', ATHLETE: 'swimmers', COACH: 'coaches', REFEREE: 'referees' }
 function RequireFeature({ flag, children }) {
-  const { isAdmin } = useAuth()
+  const { isAdmin, user } = useAuth()
   const { features } = useFeatures()
-  if (features[flag] === false && !isAdmin) return <Navigate to="/" replace />
+  const ownSection = OWNER_SECTION_FLAGS[user?.role] === flag
+  if (features[flag] === false && !isAdmin && !ownSection) return <Navigate to="/" replace />
   return children
 }
 

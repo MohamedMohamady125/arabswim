@@ -6,7 +6,7 @@ import { MapPin, Briefcase, Award, Mail, Phone, AtSign, ExternalLink, FileText, 
 import { getReferees, createReferee, updateReferee, deleteReferee } from '../api/referees'
 import { getCountries } from '../api/core'
 import Flag from '../components/Flag'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PageHead, Empty, Modal, FilterBar, Skeleton } from '../components/ui'
 import { CropUpload } from '../components/ImageCropper'
 import { useAuth } from '../context/AuthContext'
@@ -158,7 +158,10 @@ export default function Referees() {
   const [query, setQuery] = useState('')
   const [country, setCountry] = useState('')
   const [level, setLevel] = useState('')
-  const [expandedId, setExpandedId] = useState(null)
+  // ?id=<pk> deep link (e.g. from an invite welcome) opens that row
+  const [searchParams] = useSearchParams()
+  const deepId = Number(searchParams.get('id')) || null
+  const [expandedId, setExpandedId] = useState(deepId)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [notice, setNotice] = useState('')

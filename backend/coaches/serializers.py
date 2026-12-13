@@ -51,3 +51,19 @@ class CoachSerializer(KeepDefaultFlagsMixin, serializers.ModelSerializer):
             'linkedin', 'is_available', 'is_active', 'created_at', 'updated_at',
             'experiences', 'education', 'certification_rows',
         ]
+
+    def validate_photo(self, value):
+        if value:
+            from core.uploads import validate_image
+            err = validate_image(value)
+            if err:
+                raise serializers.ValidationError(err)
+        return value
+
+    def validate_cv_file(self, value):
+        if value:
+            from core.uploads import validate_pdf
+            err = validate_pdf(value)
+            if err:
+                raise serializers.ValidationError(err)
+        return value

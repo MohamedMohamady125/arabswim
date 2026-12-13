@@ -81,6 +81,11 @@ class MediaItemViewSet(viewsets.ModelViewSet):
             qs = qs.filter(album_id=album)
         if swimmer:
             qs = qs.filter(swimmer_id=swimmer)
+        # Unpaginated by design (the gallery maps the array), so cap the
+        # list: an unfiltered call must not return the whole table. Detail
+        # actions need an unsliced queryset for get_object().
+        if getattr(self, 'action', None) == 'list':
+            return qs[:1000]
         return qs
 
     @action(detail=False, methods=['post'], url_path='upload')

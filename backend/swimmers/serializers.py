@@ -9,7 +9,24 @@ class SwimmerNicknameSerializer(serializers.ModelSerializer):
         fields = ['id', 'nickname']
 
 
-class SwimmerListSerializer(serializers.ModelSerializer):
+class PrivateContactMixin:
+    """email/phone are PII (many swimmers are minors): visible only to an
+    admin or the swimmer's own account, blanked for everyone else."""
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        from core.permissions import is_admin
+        own = bool(user and user.is_authenticated
+                   and getattr(user, 'swimmer_id', None) == instance.pk)
+        if not (is_admin(user) or own):
+            data.pop('email', None)
+            data.pop('phone', None)
+        return data
+
+
+class SwimmerListSerializer(PrivateContactMixin, serializers.ModelSerializer):
     nationality_detail = CountrySerializer(source='nationality', read_only=True)
     age = serializers.IntegerField(read_only=True)
     is_verified = serializers.SerializerMethodField()
@@ -24,7 +41,7 @@ class SwimmerListSerializer(serializers.ModelSerializer):
         return hasattr(obj, 'account') and obj.account is not None
 
 
-class SwimmerDetailSerializer(serializers.ModelSerializer):
+class SwimmerDetailSerializer(PrivateContactMixin, serializers.ModelSerializer):
     nationality_detail = CountrySerializer(source='nationality', read_only=True)
     age = serializers.IntegerField(read_only=True)
     nicknames = SwimmerNicknameSerializer(many=True, read_only=True)

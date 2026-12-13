@@ -87,20 +87,37 @@ def _feature_for_path(path):
     return None
 
 
-def _is_admin_request(request):
+# A signed-in owner keeps using the API of their OWN section even while the
+# admin hides it from the public: their page must not go dark on them.
+_OWNER_ROLES = {
+    'teams': ('CLUB', 'FEDERATION'),
+    'academies': ('ACADEMY',),
+    'swimmers': ('ATHLETE',),
+    'coaches': ('COACH',),
+    'referees': ('REFEREE',),
+}
+
+
+def _request_user(request):
     user = getattr(request, 'user', None)
     if user is not None and user.is_authenticated:
-        from .permissions import is_admin
-        return is_admin(user)  # Django admin session
+        return user  # Django admin session
     try:
         from rest_framework_simplejwt.authentication import JWTAuthentication
         auth = JWTAuthentication().authenticate(request)
-        if auth is None:
-            return False
-        from .permissions import is_admin
-        return is_admin(auth[0])
+        return auth[0] if auth is not None else None
     except Exception:
+        return None
+
+
+def _may_pass(request, key):
+    user = _request_user(request)
+    if user is None:
         return False
+    from .permissions import is_admin
+    if is_admin(user):
+        return True
+    return getattr(user, 'role', None) in _OWNER_ROLES.get(key, ())
 
 
 class FeatureGateMiddleware:
@@ -114,6 +131,6 @@ class FeatureGateMiddleware:
     def __call__(self, request):
         if (request.method != 'OPTIONS' and _enforced()):
             key = _feature_for_path(request.path)
-            if key and key in disabled_features() and not _is_admin_request(request):
+            if key and key in disabled_features() and not _may_pass(request, key):
                 return JsonResponse({'detail': 'Not found.'}, status=404)
         return self.get_response(request)

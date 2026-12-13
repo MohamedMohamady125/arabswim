@@ -1443,7 +1443,7 @@ function MergeModal({ swimmer, onClose, onMerged }) {
 export default function SwimmerProfile() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isAdmin, isAuthed, mySwimmerId, refreshUser } = useAuth()
+  const { isAdmin, isAuthed, mySwimmerId, refreshUser, user } = useAuth()
   const { flag } = useFeatures()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
@@ -1522,7 +1522,13 @@ export default function SwimmerProfile() {
 
   useEffect(() => {
     if (!isAuthed || isAdmin || mySwimmerId) { setMyClaims([]); return }
-    getMyClaims().then((res) => setMyClaims(list(res.data))).catch(() => setMyClaims([]))
+    getMyClaims().then((res) => {
+      const claims = list(res.data)
+      setMyClaims(claims)
+      // An admin approved since we signed in: refetch the account so
+      // "Edit my profile" appears without a hard reload.
+      if (claims.some((c) => c.status === 'APPROVED')) refreshUser()
+    }).catch(() => setMyClaims([]))
   }, [id, isAuthed, isAdmin, mySwimmerId])
 
   const loadHistory = async (event) => {
@@ -1688,7 +1694,11 @@ export default function SwimmerProfile() {
           const isMine = mySwimmerId != null && Number(id) === mySwimmerId
           const pendingHere = myClaims.some((c) => c.swimmer === Number(id) && c.status === 'PENDING')
           const declinedHere = myClaims.find((c) => c.swimmer === Number(id) && c.status === 'DECLINED')
+          // Only a plain viewer account may claim (the backend refuses org
+          // roles at approval), and only with no other claim pending.
+          const pendingElsewhere = myClaims.some((c) => c.status === 'PENDING' && c.swimmer !== Number(id))
           const canClaim = isAuthed && !isAdmin && !isMine && mySwimmerId == null &&
+            (user?.role == null || user.role === 'VIEWER') && !pendingElsewhere &&
             !swimmer.is_verified && !swimmer.is_relay_team
           if (!isAdmin && !isMine && !canClaim && !pendingHere && !declinedHere) return null
           return (

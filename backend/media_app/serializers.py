@@ -36,7 +36,7 @@ class AlbumListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Album
-        fields = ['id', 'title', 'description', 'championship', 'items_count', 'cover', 'created_at', 'can_edit']
+        fields = ['id', 'title', 'description', 'championship', 'team', 'items_count', 'cover', 'created_at', 'can_edit']
 
     def get_can_edit(self, obj):
         from core.permissions import is_admin, user_manages_team

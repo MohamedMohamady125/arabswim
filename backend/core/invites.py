@@ -78,10 +78,10 @@ def describe_target(request, kind, target):
         out.update(name=f'{target.name} Swimming Federation', flag_code=target.code,
                    path=f'/countries/{target.pk}')
     elif kind == 'COACH':
-        out.update(image=_file_url(request, target.photo), path=f'/coaches/{target.pk}',
+        out.update(image=_file_url(request, target.photo), path=f'/coaches?id={target.pk}',
                    flag_code=getattr(target.nationality, 'code', None))
     elif kind == 'REFEREE':
-        out.update(image=_file_url(request, target.photo), path=f'/referees/{target.pk}',
+        out.update(image=_file_url(request, target.photo), path=f'/referees?id={target.pk}',
                    flag_code=getattr(target.nationality, 'code', None))
     else:
         out.update(image=_file_url(request, target.photo), path=f'/swimmers/{target.pk}',

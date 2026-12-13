@@ -14,12 +14,15 @@ class UserSerializer(serializers.ModelSerializer):
     academy_name = serializers.CharField(source='academy.name', read_only=True, default=None)
     # a club account whose team is flagged as an academy is "an academy" to its owner
     team_is_academy = serializers.BooleanField(source='team.is_academy', read_only=True, default=False)
+    coach_name = serializers.CharField(source='coach.name', read_only=True, default=None)
+    referee_name = serializers.CharField(source='referee.name', read_only=True, default=None)
 
     class Meta:
         model = User
         fields = ['id', 'username', 'email', 'role', 'swimmer', 'swimmer_name',
                   'team', 'team_name', 'team_is_academy', 'country', 'country_name',
-                  'academy', 'academy_name', 'form_only']
+                  'academy', 'academy_name', 'coach', 'coach_name',
+                  'referee', 'referee_name', 'form_only']
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -140,6 +143,26 @@ class ChangeLogSerializer(serializers.ModelSerializer):
                 'old': ov_disp, 'new': nv_disp,
             })
         return out
+
+
+class ValidatedImageFieldsMixin:
+    """Serializer mixin: every field named in IMAGE_FIELDS runs through
+    core.uploads.validate_image on write (extension whitelist, 15 MB cap,
+    decompression-bomb guard). DRF's own ImageField only checks that Pillow
+    can open the file."""
+
+    IMAGE_FIELDS = ()
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        from core.uploads import validate_image
+        for name in self.IMAGE_FIELDS:
+            value = attrs.get(name)
+            if value:
+                err = validate_image(value)
+                if err:
+                    raise serializers.ValidationError({name: err})
+        return attrs
 
 
 class KeepDefaultFlagsMixin:

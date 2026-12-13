@@ -16,6 +16,8 @@ export function ownPagePath(user) {
   if (user.role === 'ACADEMY' && user.academy) return `/academies/${user.academy}`
   if (user.role === 'FEDERATION' && user.country) return `/countries/${user.country}`
   if (user.role === 'ATHLETE' && user.swimmer) return `/swimmers/${user.swimmer}`
+  if (user.role === 'COACH' && user.coach) return `/coaches?id=${user.coach}`
+  if (user.role === 'REFEREE' && user.referee) return `/referees?id=${user.referee}`
   return null
 }
 
@@ -39,6 +41,8 @@ export function pathAllowed(pathname, ownPath, isAuthed) {
   // an Arabswim Awards vote link is shared publicly before launch
   if (pathname === '/login' || pathname.startsWith('/join/') || pathname.startsWith('/vote/')) return true
   if (!isAuthed || !ownPath) return false
-  if (pathname === ownPath || pathname.startsWith(`${ownPath}/`)) return true
+  // ownPath may carry a deep-link query (/coaches?id=3): match on its pathname
+  const ownPathname = ownPath.split('?')[0]
+  if (pathname === ownPathname || pathname.startsWith(`${ownPathname}/`)) return true
   return /^\/news\/\d+$/.test(pathname) || /^\/media\/albums\/\d+$/.test(pathname)
 }

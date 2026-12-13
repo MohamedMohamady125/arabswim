@@ -81,14 +81,19 @@ class CanManageCoach(BasePermission):
         if is_admin(user):
             return True
         if getattr(view, 'action', None) == 'create':
+            # Decide by WHAT the view creates, never by which keys the body
+            # happens to carry — a coach account must not mint new Coach rows
+            # by sending a `coach` key to /coaches/.
+            model = getattr(getattr(view, 'queryset', None), 'model', None)
+            if model is not None and model.__name__ == 'Coach':
+                from teams.models import Team
+                team_id = request.data.get('team')
+                return bool(team_id) and user_manages_team(
+                    user, Team.objects.filter(pk=team_id).first())
             coach_id = request.data.get('coach')
             if coach_id:
                 from coaches.models import Coach
                 return user_can_edit_coach(user, Coach.objects.filter(pk=coach_id).first())
-            team_id = request.data.get('team')
-            if team_id:
-                from teams.models import Team
-                return user_manages_team(user, Team.objects.filter(pk=team_id).first())
             return False
         return True
 
@@ -96,7 +101,23 @@ class CanManageCoach(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         coach = obj if obj.__class__.__name__ == 'Coach' else getattr(obj, 'coach', None)
-        return user_can_edit_coach(request.user, coach)
+        if not user_can_edit_coach(request.user, coach):
+            return False
+        if is_admin(request.user):
+            return True
+        # Re-target guards: moving a coach to another team, or a résumé row
+        # to another coach, needs edit rights on the DESTINATION too.
+        if obj.__class__.__name__ == 'Coach':
+            new_team = request.data.get('team')
+            if new_team and str(new_team) != str(obj.team_id or ''):
+                from teams.models import Team
+                return user_manages_team(request.user, Team.objects.filter(pk=new_team).first())
+        else:
+            new_coach = request.data.get('coach')
+            if new_coach and str(new_coach) != str(getattr(obj, 'coach_id', '') or ''):
+                from coaches.models import Coach
+                return user_can_edit_coach(request.user, Coach.objects.filter(pk=new_coach).first())
+        return True
 
 
 class CanManageReferee(BasePermission):
@@ -113,6 +134,10 @@ class CanManageReferee(BasePermission):
         if is_admin(user):
             return True
         if getattr(view, 'action', None) == 'create':
+            # Creating a Referee row stays admin-only, whatever the body says.
+            model = getattr(getattr(view, 'queryset', None), 'model', None)
+            if model is not None and model.__name__ == 'Referee':
+                return False
             ref_id = request.data.get('referee')
             if ref_id:
                 from referees.models import Referee
@@ -124,7 +149,17 @@ class CanManageReferee(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         referee = obj if obj.__class__.__name__ == 'Referee' else getattr(obj, 'referee', None)
-        return user_can_edit_referee(request.user, referee)
+        if not user_can_edit_referee(request.user, referee):
+            return False
+        if is_admin(request.user):
+            return True
+        # Re-target guard: a résumé row may not be moved onto another referee.
+        if obj.__class__.__name__ != 'Referee':
+            new_ref = request.data.get('referee')
+            if new_ref and str(new_ref) != str(getattr(obj, 'referee_id', '') or ''):
+                from referees.models import Referee
+                return user_can_edit_referee(request.user, Referee.objects.filter(pk=new_ref).first())
+        return True
 
 
 class IsAdmin(BasePermission):
@@ -232,11 +267,25 @@ class CanManageTrainingSession(BasePermission):
         if is_admin(user):
             return True
         if obj.team_id:
-            return user_manages_team(user, obj.team)
-        if obj.academy_id:
+            allowed = user_manages_team(user, obj.team)
+        elif obj.academy_id:
+            allowed = (getattr(user, 'role', None) == 'ACADEMY'
+                       and user.academy_id == obj.academy_id)
+        else:
+            return False
+        if not allowed:
+            return False
+        # Re-target guard: a session may not be moved into another club's or
+        # academy's calendar.
+        new_team = request.data.get('team')
+        if new_team and str(new_team) != str(obj.team_id or ''):
+            from teams.models import Team
+            return user_manages_team(user, Team.objects.filter(pk=new_team).first())
+        new_academy = request.data.get('academy')
+        if new_academy and str(new_academy) != str(obj.academy_id or ''):
             return (getattr(user, 'role', None) == 'ACADEMY'
-                    and user.academy_id == obj.academy_id)
-        return False
+                    and str(user.academy_id) == str(new_academy))
+        return True
 
 
 class CanManageTeamPortal(BasePermission):
@@ -279,4 +328,12 @@ class CanManageTeamPortal(BasePermission):
                 and str(new_team) != str(getattr(team, 'pk', '')) and not is_admin(request.user)):
             from teams.models import Team
             return user_manages_team(request.user, Team.objects.filter(pk=new_team).first())
+        # … nor move a media item into another team's (or a championship's)
+        # album by changing its `album`
+        new_album = request.data.get('album') if hasattr(request, 'data') else None
+        if (new_album not in (None, '') and obj.__class__.__name__ == 'MediaItem'
+                and str(new_album) != str(obj.album_id or '') and not is_admin(request.user)):
+            from media_app.models import Album
+            dest = Album.objects.filter(pk=new_album).first()
+            return dest is not None and user_manages_team(request.user, dest.team)
         return True

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Team, Trophy, BoardMember, TrainingSession
-from core.serializers import CountrySerializer
+from core.serializers import CountrySerializer, ValidatedImageFieldsMixin
 
 
 class TrainingSessionSerializer(serializers.ModelSerializer):
@@ -51,7 +51,8 @@ class TeamDetailSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
-class TeamCreateUpdateSerializer(serializers.ModelSerializer):
+class TeamCreateUpdateSerializer(ValidatedImageFieldsMixin, serializers.ModelSerializer):
+    IMAGE_FIELDS = ('logo', 'banner')
     trophies_data = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:

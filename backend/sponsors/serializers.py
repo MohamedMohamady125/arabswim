@@ -1,9 +1,10 @@
 from rest_framework import serializers
-from core.serializers import KeepDefaultFlagsMixin
+from core.serializers import KeepDefaultFlagsMixin, ValidatedImageFieldsMixin
 from .models import Sponsor
 
 
-class SponsorSerializer(KeepDefaultFlagsMixin, serializers.ModelSerializer):
+class SponsorSerializer(ValidatedImageFieldsMixin, KeepDefaultFlagsMixin, serializers.ModelSerializer):
+    IMAGE_FIELDS = ('logo',)
     class Meta:
         model = Sponsor
         fields = ['id', 'name', 'logo', 'description',

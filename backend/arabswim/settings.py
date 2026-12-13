@@ -201,6 +201,7 @@ REST_FRAMEWORK = {
         'register': '5/minute',
         'invite': '20/minute',
         'award_vote': '12/minute',
+        'photo_request': '10/hour',
     },
     # CRITICAL: without this, DRF keys throttles on the whole X-Forwarded-For
     # header, so a scraper rotating that header gets a fresh bucket per request

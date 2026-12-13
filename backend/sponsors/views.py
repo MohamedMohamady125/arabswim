@@ -15,10 +15,10 @@ class SponsorViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         from core.permissions import is_admin
+        if not is_admin(self.request.user):
+            # The public never sees inactive sponsors, whatever the query says.
+            return qs.filter(is_active=True)
         active = self.request.query_params.get('is_active')
         if active is not None:
             qs = qs.filter(is_active=active.lower() == 'true')
-        elif not is_admin(self.request.user):
-            # Default: the public never sees inactive sponsors.
-            qs = qs.filter(is_active=True)
         return qs

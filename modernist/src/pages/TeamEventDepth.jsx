@@ -246,7 +246,7 @@ export default function TeamEventDepth() {
                           <td className="asw-num" style={{ textAlign: 'right', color: MUTED }}>{gap(s.time_cs - stats.lead.time_cs)}</td>
                           <td className="asw-num hide-mobile" style={{ textAlign: 'right', color: MUTED }}>{s.fina_points || '—'}</td>
                           <td className="hide-mobile text-muted" style={{ fontSize: 13 }}>
-                            {s.meet_id ? <Link to={`/championships/${s.meet_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{s.meet_name}</Link> : s.meet_name}
+                            {s.meet_id ? <Link to={`/meets/${s.meet_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{s.meet_name}</Link> : s.meet_name}
                             {s.date ? <span className="asw-num"> · {formatDate(s.date)}</span> : null}
                           </td>
                         </tr>

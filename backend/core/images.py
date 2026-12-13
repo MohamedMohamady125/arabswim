@@ -14,6 +14,7 @@ only guarantees a clean, light, correctly oriented file of the right size.
 import hashlib
 import io
 import os
+import posixpath
 import re
 
 from PIL import Image, ImageChops, ImageOps
@@ -335,7 +336,11 @@ def _claim_token_ok(path, token):
 
 
 def _is_private(path):
-    return path.startswith('claims/')
+    # Normalize first: '//claims/x', './claims/x' and 'a/../claims/x' must
+    # all count as private, because django's static serve normalizes the
+    # path AFTER this check and would happily serve the file.
+    norm = posixpath.normpath('/' + str(path).replace('\\', '/')).lstrip('/')
+    return norm.startswith('claims/')
 
 
 def serve_media(request, path):

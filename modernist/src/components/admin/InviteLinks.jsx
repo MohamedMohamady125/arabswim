@@ -3,6 +3,8 @@ import { createInvite, deleteInvite, getCountries, getInvites, revokeInvite } fr
 import { getAcademies } from '../../api/academies'
 import { getTeams } from '../../api/teams'
 import { getSwimmers } from '../../api/swimmers'
+import { getCoaches } from '../../api/coaches'
+import { getReferees } from '../../api/referees'
 import { Empty, Loading, Seg, notify } from '../ui'
 import { formatDate } from '../../utils'
 
@@ -11,6 +13,8 @@ const KINDS = [
   { value: 'CLUB', label: 'Club' },
   { value: 'FEDERATION', label: 'Federation' },
   { value: 'ATHLETE', label: 'Swimmer' },
+  { value: 'COACH', label: 'Coach' },
+  { value: 'REFEREE', label: 'Referee' },
 ]
 const STATUS = {
   PENDING: ['Waiting for them', 'tag-accent'],
@@ -32,6 +36,8 @@ export default function InviteLinks() {
   const [countries, setCountries] = useState([])
   const [academies, setAcademies] = useState([])
   const [teams, setTeams] = useState([])
+  const [coaches, setCoaches] = useState([])
+  const [referees, setReferees] = useState([])
   const [country, setCountry] = useState('')      // narrows the academy / club list
   const [target, setTarget] = useState('')        // id of the chosen entity
   const [swimQuery, setSwimQuery] = useState('')
@@ -52,6 +58,8 @@ export default function InviteLinks() {
     getCountries().then((res) => setCountries(asList(res.data).filter((c) => c.region === 'ARAB' || c.region === 'GCC'))).catch(() => {})
     getAcademies().then((res) => setAcademies(asList(res.data))).catch(() => {})
     getTeams({ ordering: 'name' }).then((res) => setTeams(asList(res.data))).catch(() => {})
+    getCoaches({ page_size: 200 }).then((res) => setCoaches(asList(res.data))).catch(() => {})
+    getReferees({ page_size: 200 }).then((res) => setReferees(asList(res.data))).catch(() => {})
     reload()
   }, [reload])
 
@@ -173,6 +181,18 @@ export default function InviteLinks() {
             <select id="inv-fed" className="select" value={target} onChange={(e) => setTarget(e.target.value)} required>
               <option value="">Select country…</option>
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        )}
+
+        {(kind === 'COACH' || kind === 'REFEREE') && (
+          <div className="field" style={{ maxWidth: 320 }}>
+            <label htmlFor="inv-person">{kind === 'COACH' ? 'Coach' : 'Referee'}</label>
+            <select id="inv-person" className="select" value={target} onChange={(e) => setTarget(e.target.value)} required>
+              <option value="">Select {kind === 'COACH' ? 'coach' : 'referee'}…</option>
+              {(kind === 'COACH' ? coaches : referees).map((p) => (
+                <option key={p.id} value={p.id}>{p.name}{p.nationality_detail?.name ? ` — ${p.nationality_detail.name}` : ''}</option>
+              ))}
             </select>
           </div>
         )}

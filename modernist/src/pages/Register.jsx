@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useFeatures } from '../context/FeaturesContext'
 import { register as registerApi } from '../api/core'
 import { Stepper, notify } from '../components/ui'
 
@@ -13,6 +14,7 @@ export default function Register() {
   const [show, setShow] = useState(false)
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
+  const { features } = useFeatures()
   const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
@@ -26,7 +28,8 @@ export default function Register() {
       login(res.data.access, res.data.refresh)
       // Working Memory: the next step is repeated on the page they land on
       notify('Account created. Step 2: search for your name, open your profile and press "This is me — claim profile".')
-      navigate('/swimmers')
+      // step 2 happens on /swimmers; if that section is hidden, land home
+      navigate(features.swimmers === false ? '/' : '/swimmers')
     } catch (err) {
       const data = err.response?.data
       // each problem is shown under the field it belongs to

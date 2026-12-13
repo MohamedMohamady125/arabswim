@@ -117,7 +117,7 @@ export function SwimmerMedalsByMeet({ medals }) {
                 ))}
                 {g.id ? (
                   <div style={{ padding: '1px 16px', borderTop: `1px solid ${LINE}`, textAlign: 'right' }}>
-                    <Link to={`/championships/${g.id}`} onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 32, fontSize: 12, fontWeight: 700, color: INK, textDecoration: 'none' }}>Open meet results →</Link>
+                    <Link to={`/meets/${g.id}`} onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 32, fontSize: 12, fontWeight: 700, color: INK, textDecoration: 'none' }}>Open meet results →</Link>
                   </div>
                 ) : null}
               </div>

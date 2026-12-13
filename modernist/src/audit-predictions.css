@@ -324,3 +324,23 @@
   .pd-rise > li > .pd-c-club { grid-column: 1; grid-row: 2; }
   .pd-rise > li > .pd-rise-delta { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* ══ Navy 3D stat boxes — one shared raised surface, site-wide ═══════════
+   Loaded last so it wins over each tile's own background. Boss likes the
+   meet-overview .qs-box look; apply the same gradient + bevel + lift to
+   every navy stat tile. Layout/children untouched; these are already-white
+   text tiles. Swimmer hero cards + home headline chips opt in via class. */
+.asw-stat3d,
+.prof-stat,
+.to-tile,
+.am-perf-card {
+  background: linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 24px -8px rgba(4, 13, 28, 0.65),
+    0 2px 5px rgba(4, 13, 28, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.38);
+  color: #fff;
+}

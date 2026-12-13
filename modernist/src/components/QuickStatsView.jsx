@@ -247,8 +247,12 @@ export function SectionBar({ n, title }) {
 function StatChip({ icon: Icon, value, label, sub, standout = false }) {
   return (
     <div className={sub !== undefined ? 'qs-chip-sub' : undefined} style={{
-      // Von Restorff: one tile — the headline number — takes the brand blue
-      background: standout ? 'var(--color-accent-500)' : 'var(--color-accent-800)',
+      // Von Restorff: one tile — the headline number — takes the brighter blue
+      background: standout
+        ? 'linear-gradient(145deg, #2f6cae 0%, #1a4578 50%, #0e2c4e 100%)'
+        : 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)',
+      border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14,
+      boxShadow: '0 12px 24px -8px rgba(4,13,28,0.65), 0 2px 5px rgba(4,13,28,0.45), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.38)',
       color: '#fff', padding: '16px 8px', textAlign: 'center',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
     }}>

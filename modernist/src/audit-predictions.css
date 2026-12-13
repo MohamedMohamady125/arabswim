@@ -113,15 +113,15 @@
 }
 .pd-ov-name { font-family: var(--font-heading); font-weight: 800; font-size: 18px; line-height: 1.2; min-height: 40px; display: flex; align-items: center; }
 .pd-hint { font-size: 12px; line-height: 1.4; color: var(--color-neutral-700); }
-.pd-tile { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-divider); background: var(--color-surface); padding: 0 16px 14px; }
+.pd-tile { display: flex; flex-direction: column; min-width: 0; border: 1px solid rgba(255,255,255,0.08); background: linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%); padding: 0 16px 14px; border-radius: 14px; overflow: hidden; color: #fff; box-shadow: 0 12px 24px -8px rgba(4,13,28,0.65), 0 2px 5px rgba(4,13,28,0.45), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.38); }
 /* the medal head gradient as a top band; navy for the total */
 .pd-tile::before { content: ''; display: block; height: 6px; margin: 0 -16px 12px; background: var(--color-accent-800); }
 .pd-tile-gold::before { background: var(--wa-gold-head); }
 .pd-tile-silver::before { background: var(--wa-silver-head); }
 .pd-tile-bronze::before { background: var(--wa-bronze-head); }
-.pd-tile-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); }
+.pd-tile-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.8); }
 .pd-tile-value { font-family: var(--font-heading); font-weight: 800; font-size: 32px; line-height: 1; margin-top: 10px; }
-.pd-tile-sub { font-size: 12px; line-height: 1.3; color: var(--color-neutral-700); margin-top: auto; padding-top: 8px; }
+.pd-tile-sub { font-size: 12px; line-height: 1.3; color: rgba(255,255,255,0.7); margin-top: auto; padding-top: 8px; }
 
 /* ── Top candidates: podium of three, then an aligned list ────────────────── */
 .pd-pod-list, .pd-cand-list { list-style: none; margin: 0; padding: 0; }
@@ -343,4 +343,35 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -3px 8px rgba(0, 0, 0, 0.38);
   color: #fff;
+}
+
+/* Import page record cell grid — one navy 3D box, cells transparent so the
+   surface reads as a single raised tile; divider lines turn white. */
+.cellgrid.asw-stat3d {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.cellgrid.asw-stat3d > * {
+  background: transparent;
+}
+.cellgrid.asw-stat3d .micro {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Live header stat strip — raise it into its own navy 3D tile. Text and
+   internal dividers are already white, so only the surface changes. */
+.lv-stats {
+  background: linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+  margin: 16px 0 0;
+  box-shadow:
+    0 12px 24px -8px rgba(4, 13, 28, 0.65),
+    0 2px 5px rgba(4, 13, 28, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.38);
+}
+@media (max-width: 760px) {
+  .lv-stats { margin: 12px 0 0; }
 }

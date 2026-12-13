@@ -108,7 +108,7 @@ function BusyLine({ msg }) {
 
 function StatCells({ items }) {
   return (
-    <div className="cellgrid" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)`, border: '1px solid var(--color-divider)', marginBottom: 20 }}>
+    <div className="cellgrid asw-stat3d" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)`, marginBottom: 20 }}>
       {items.map(([n, l], i) => (
         <div key={i} style={{ textAlign: 'center' }}>
           <div className="asw-num" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 24, lineHeight: 1 }}>{n}</div>

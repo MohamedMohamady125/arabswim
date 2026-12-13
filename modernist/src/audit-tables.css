@@ -223,7 +223,8 @@
    A place badge in the medal's own colour, who it is, then the counts with
    gold — the ranking key — as the lead figure and the total as a note. */
 .mp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.mp-card { display: flex; align-items: stretch; min-width: 0; background: var(--color-bg); border: 1px solid var(--color-divider); }
+.mp-card { display: flex; align-items: stretch; min-width: 0; background: linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; overflow: hidden; color: #fff; box-shadow: 0 12px 24px -8px rgba(4,13,28,0.65), 0 2px 5px rgba(4,13,28,0.45), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.38); }
+.mp-card .mp-who { color: #fff; }
 .mp-badge { flex: none; width: 60px; display: flex; align-items: center; justify-content: center; color: var(--wa-ink); font-family: var(--font-heading); line-height: 1; }
 .mp-badge b { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
 .mp-badge sup { align-self: flex-start; margin: 14px 0 0 1px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -233,13 +234,13 @@
 .mp-main { flex: 1; min-width: 0; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .mp-who { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .mp-counts { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.mp-c { display: inline-flex; align-items: baseline; gap: 5px; font-size: 13px; font-weight: 700; color: var(--color-neutral-800); white-space: nowrap; }
+.mp-c { display: inline-flex; align-items: baseline; gap: 5px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.85); white-space: nowrap; }
 .mp-c i { width: 9px; height: 9px; flex: none; align-self: center; }
 .mp-c-g i { background: var(--wa-gold-head); } .mp-c-s i { background: var(--wa-silver-head); } .mp-c-b i { background: var(--wa-bronze-head); }
-.mp-c-g { font-family: var(--font-heading); font-size: 26px; font-weight: 800; line-height: 1; color: var(--color-accent-800); }
+.mp-c-g { font-family: var(--font-heading); font-size: 26px; font-weight: 800; line-height: 1; color: var(--wa-gold-head); }
 .mp-c-g i { width: 11px; height: 11px; }
-.mp-total { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--color-neutral-700); white-space: nowrap; }
-.mp-total b { font-weight: 800; color: var(--color-accent-800); }
+.mp-total { margin-left: auto; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7); white-space: nowrap; }
+.mp-total b { font-weight: 800; color: #fff; }
 @media (max-width: 760px) {
   /* phone: one card per row — a full name always fits */
   .mp-grid { grid-template-columns: 1fr; gap: 8px; }

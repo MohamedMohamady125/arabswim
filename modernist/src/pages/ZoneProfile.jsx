@@ -45,9 +45,9 @@ function Contact({ href, icon: Icon, label }) {
 
 function StatTile({ n, label }) {
   return (
-    <div style={{ border: '1px solid var(--color-neutral-300)', padding: '12px 16px', minWidth: 96, background: '#fff' }}>
-      <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-accent-800)' }}>{n}</div>
-      <div className="kicker">{label}</div>
+    <div className="asw-stat3d" style={{ padding: '12px 16px', minWidth: 96 }}>
+      <div style={{ fontSize: 24, fontWeight: 800, color: '#fff' }}>{n}</div>
+      <div className="kicker" style={{ color: 'rgba(255,255,255,0.8)' }}>{label}</div>
     </div>
   )
 }

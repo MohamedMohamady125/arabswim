@@ -135,12 +135,12 @@ function Growth({ pct }) {
   )
 }
 
-function StatChip({ icon: Icon, value, label, growth, color = NAVY }) {
+function StatChip({ icon: Icon, value, label, growth, color = '#fff' }) {
   return (
-    <div className="qs-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '16px 8px', textAlign: 'center' }}>
+    <div className="qs-panel asw-stat3d" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '16px 8px', textAlign: 'center' }}>
       <Icon size={20} style={{ color }} />
-      <span className="asw-num" style={{ fontFamily: 'var(--font-heading)', fontSize: 24, fontWeight: 800, color: NAVY_DARK, lineHeight: 1.1 }}>{value}</span>
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-neutral-700)' }}>{label}</span>
+      <span className="asw-num" style={{ fontFamily: 'var(--font-heading)', fontSize: 24, fontWeight: 800, color: '#fff', lineHeight: 1.1 }}>{value}</span>
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.8)' }}>{label}</span>
       {growth !== undefined && <Growth pct={growth} />}
     </div>
   )

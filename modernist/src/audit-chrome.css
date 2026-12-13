@@ -237,8 +237,9 @@ a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2p
   .recfilters-pair .select { flex: 1 1 0; width: 100%; }
   /* long pool labels: "LCM (50m)" -> "LCM" where width is scarce */
   .rf-long { display: none; }
-  /* filters stay reachable while scrolling the record list */
-  .records-page .filterbar { position: sticky; top: 0; z-index: 20; }
+  /* filters stay reachable while scrolling the record list (sticky must sit on
+     the .at-fb-end wrapper — the bar itself would stick only inside it) */
+  .records-page .at-fb-end { position: sticky; top: 0; z-index: 20; }
   /* the count-only meta row duplicates the per-section counts — drop it;
      it returns when the Clear-filters escape hatch is needed */
   .records-page .filterbar-meta:not(:has(.filterbar-clear)) { display: none; }

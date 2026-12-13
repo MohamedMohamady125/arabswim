@@ -3727,11 +3727,9 @@ export default function MeetDetail() {
           </div>
           </div>
           <div className="am-head-actions">
-            {/* Similarity: Compare opens a dialog, so it is a button here and
-                no longer sits among the tabs looking like one */}
-            {!(isLiveMode && !isFinished) && (
-              <button type="button" className="btn btn-secondary" onClick={() => setComparing(true)}>Compare meets</button>
-            )}
+            {/* Compare meets button removed for launch (2026-12-13, user request).
+                The modal + ?tab=compare deep link still work; restore by
+                putting the button back here. */}
             {isAdmin && (
               <>
                 <button type="button" className="btn btn-secondary" onClick={() => setEditing((v) => !v)}>

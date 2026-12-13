@@ -237,7 +237,16 @@ a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2p
   .recfilters-pair .select { flex: 1 1 0; width: 100%; }
   /* long pool labels: "LCM (50m)" -> "LCM" where width is scarce */
   .rf-long { display: none; }
+  /* filters stay reachable while scrolling the record list */
+  .records-page .filterbar { position: sticky; top: 0; z-index: 20; }
+  /* the count-only meta row duplicates the per-section counts — drop it;
+     it returns when the Clear-filters escape hatch is needed */
+  .records-page .filterbar-meta:not(:has(.filterbar-clear)) { display: none; }
+  /* section kickers: hide the book/pool words the filter bar already shows */
+  .records-page .rf-dup { display: none; }
 }
+/* per-section record count: phone-only stand-in for the hidden meta count */
+@media (min-width: 641px) { .rf-count { display: none; } }
 
 /* /more on the web: same list layout the native app gets — without this the
    links render inline with no gaps and push past the viewport */

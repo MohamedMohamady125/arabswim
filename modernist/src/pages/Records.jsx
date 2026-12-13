@@ -200,8 +200,14 @@ export function RecordTable({ rows, grouped = false, detail = false }) {
 export function Section({ label, pool, rows, last, grouped = false, detail = false }) {
   return (
     <div className={last ? 'pad' : 'rule-b pad'}>
-      {/* course code only (LCM/SCM) — the "(50m)" is redundant in the header */}
-      <div className="kicker" style={{ marginBottom: 12 }}>{label} · {poolLabel(pool).replace(/\s*\([^)]*\)\s*$/, '')}</div>
+      {/* course code only (LCM/SCM) — the "(50m)" is redundant in the header.
+          On phones the book/pool parts hide (.rf-dup — the filter bar already
+          says them) and a per-section count appears instead (.rf-count). */}
+      <div className="kicker" style={{ marginBottom: 12 }}>
+        {label}
+        <span className="rf-dup"> · {poolLabel(pool).replace(/\s*\([^)]*\)\s*$/, '')}</span>
+        <span className="rf-count asw-num"> · {rows.length}</span>
+      </div>
       {rows.length === 0 ? (
         <div className="text-muted" style={{ fontSize: 14 }}>No records yet.</div>
       ) : (
@@ -383,7 +389,7 @@ export default function Records() {
           {sections.map((s, i) => (
             <Section
               key={s.label}
-              label={`${bookName} · ${s.label}${isComputed && ageGroup !== 'OPEN' ? ` · ${ageGroup}` : ''}${isComputed && year !== DEFAULTS.year ? ` · End of ${year}` : ''}`}
+              label={<><span className="rf-dup">{bookName} · </span>{s.label}{isComputed && ageGroup !== 'OPEN' ? ` · ${ageGroup}` : ''}{isComputed && year !== DEFAULTS.year ? ` · End of ${year}` : ''}</>}
               pool={pool}
               rows={s.rows}
               grouped

@@ -1660,7 +1660,8 @@ export default function SwimmerProfile() {
               )}
             </div>
           )}
-          {swimmer.nicknames?.length > 0 && (
+          {/* name variants are import bookkeeping — admin eyes only */}
+          {isAdmin && swimmer.nicknames?.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
               {swimmer.nicknames.map((n, i) => (
                 <span key={i} className="tag tag-accent-2">{n.nickname}</span>

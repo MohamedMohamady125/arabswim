@@ -1,9 +1,10 @@
 from rest_framework import serializers
 from .models import Academy
-from core.serializers import CountrySerializer, KeepDefaultFlagsMixin
+from core.serializers import CountrySerializer, KeepDefaultFlagsMixin, ValidatedImageFieldsMixin
 
 
-class AcademySerializer(KeepDefaultFlagsMixin, serializers.ModelSerializer):
+class AcademySerializer(ValidatedImageFieldsMixin, KeepDefaultFlagsMixin, serializers.ModelSerializer):
+    IMAGE_FIELDS = ('logo',)
     country_detail = CountrySerializer(source='country', read_only=True)
 
     class Meta:

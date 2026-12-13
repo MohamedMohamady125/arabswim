@@ -55,7 +55,7 @@ export function SectHead({ title, to, linkLabel, children }) {
 // Page hero: big headline + kicker, sits under the nav
 export function PageHead({ kicker, title, sub, actions, children }) {
   return (
-    <div className="pad-lg rule-b" style={actions ? { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' } : undefined}>
+    <div className="pagehead pad-lg rule-b" style={actions ? { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' } : undefined}>
       <div style={actions ? { marginRight: 'auto' } : undefined}>
         {kicker && <div className="kicker" style={{ marginBottom: 6 }}>{kicker}</div>}
         <h1 className="pagehead-h1" style={{ margin: 0, letterSpacing: '-0.03em' }}>{title}</h1>

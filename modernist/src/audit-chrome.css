@@ -219,6 +219,25 @@ a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2p
 /* records filters: one wrapping row (was label-above groups on two rows) */
 .recfilters-inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .recfilters-inline .select { height: 36px; width: auto; }
+.recfilters-scope, .recfilters-pair { display: flex; align-items: center; gap: 8px 14px; min-width: 0; }
+
+/* phone: content above the fold — the filter bar collapses to three 38px rows
+   (scope swipe strip / gender+pool / age+year) and the page head tightens.
+   Fitts: every tap target stays >=38px tall. */
+@media (max-width: 640px) {
+  .pagehead { padding: 10px 16px; }
+  /* scope book: one-row swipe strip like the app's tab strips (Jakob's Law) */
+  .recfilters-scope { flex: 1 1 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .recfilters-scope::-webkit-scrollbar { display: none; }
+  .recfilters-scope .seg { flex-wrap: nowrap; width: max-content; }
+  .recfilters-scope .seg-opt { flex: none; padding: 7px 12px; min-height: 38px; }
+  .recfilters-pair { flex: 1 1 100%; }
+  .recfilters-pair .seg { flex: 1 1 0; flex-wrap: nowrap; }
+  .recfilters-pair .seg-opt { flex: 1 1 0; min-height: 38px; }
+  .recfilters-pair .select { flex: 1 1 0; width: 100%; }
+  /* long pool labels: "LCM (50m)" -> "LCM" where width is scarce */
+  .rf-long { display: none; }
+}
 
 /* /more on the web: same list layout the native app gets — without this the
    links render inline with no gaps and push past the viewport */

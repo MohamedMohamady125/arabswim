@@ -329,26 +329,32 @@ export default function Records() {
             then the narrowing controls — labels live on the controls
             themselves, so the whole bar is a single 44px line on laptop */}
         <div className="recfilters recfilters-inline">
-          <Seg options={SCOPE_OPTIONS} value={scope} onChange={setScope} />
-          <Seg
-            options={[{ value: 'M', label: 'Men' }, { value: 'F', label: 'Women' }]}
-            value={gender}
-            onChange={setGender}
-          />
-          <Seg
-            options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]}
-            value={pool}
-            onChange={setPool}
-          />
+          {/* on phones this seg becomes a one-row swipe strip (CSS .recfilters-scope) */}
+          <div className="recfilters-scope"><Seg options={SCOPE_OPTIONS} value={scope} onChange={setScope} /></div>
+          <div className="recfilters-pair">
+            <Seg
+              options={[{ value: 'M', label: 'Men' }, { value: 'F', label: 'Women' }]}
+              value={gender}
+              onChange={setGender}
+            />
+            <Seg
+              options={[
+                { value: 'LCM', label: <>LCM<span className="rf-long"> (50m)</span></> },
+                { value: 'SCM', label: <>SCM<span className="rf-long"> (25m)</span></> },
+              ]}
+              value={pool}
+              onChange={setPool}
+            />
+          </div>
           {isComputed && (
-            <select className="select" aria-label="Age group" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
-              {AGE_GROUPS.map((g) => <option key={g} value={g}>{g === 'OPEN' ? 'All ages' : g}</option>)}
-            </select>
-          )}
-          {isComputed && (
-            <select className="select" aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
-              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+            <div className="recfilters-pair">
+              <select className="select" aria-label="Age group" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
+                {AGE_GROUPS.map((g) => <option key={g} value={g}>{g === 'OPEN' ? 'All ages' : g}</option>)}
+              </select>
+              <select className="select" aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+                {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
           )}
           {needsCountry && (
             <select className="select" aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)}>

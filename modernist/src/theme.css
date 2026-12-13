@@ -501,6 +501,8 @@ figure { margin: 0; }
   /* record highlight cards: the photo/icon column was eating a quarter of the
      card width — slim it and the paddings so the swimmer + value lead */
   .m-hl4-photo { width: 72px !important; font-size: 30px !important; }
+  /* no real photo -> no placeholder column; the text gets the full card */
+  .m-hl4-photo:not(:has(img)) { display: none !important; }
   .m-hl4-info { padding: 10px 12px !important; }
   .m-hl4-big { font-size: 26px !important; }
   .m-hl4 .m-hl4-label { font-size: 16px !important; letter-spacing: 0.08em !important; white-space: nowrap; }

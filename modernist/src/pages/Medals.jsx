@@ -313,7 +313,8 @@ export default function Medals() {
           {/* Working Memory: say what the table covers and how it is ordered */}
           <div className="micro" style={{ marginBottom: 12 }}>
             {selectedMeet ? selectedMeet.name : `All ${category} championships`}
-            {' · '}ranked by gold, then silver, then bronze
+            {/* gold-first ordering is the convention — phones drop the words */}
+            <span className="rf-dup">{' · '}ranked by gold, then silver, then bronze</span>
             {scope === 'swimmer' && !championship && rows.length >= 100 ? ' · top 100 swimmers' : ''}
           </div>
           <MedalStandings

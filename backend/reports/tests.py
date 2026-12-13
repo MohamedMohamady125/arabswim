@@ -144,10 +144,6 @@ class ReportsEndpointTests(TestCase):
         free = next(r for r in rows if r['event_name'] == '100 M Freestyle')
         self.assertEqual(free['time_centiseconds'], 5000)
 
-    def test_ask_requires_auth(self):
-        res = self.client.post('/api/v1/reports/ask/', {'question': 'hi'})
-        self.assertIn(res.status_code, (401, 403))
-
     def test_medal_table_by_championship(self):
         res = self.client.get('/api/v1/reports/medal-table/?group=championship')
         rows = res.json()
@@ -224,67 +220,101 @@ class ReportsEndpointTests(TestCase):
         self.assertEqual(res.status_code, 400)
 
 
-class AskHeuristicTests(TestCase):
-    """The no-API-key fallback parser must nail the common question shapes."""
+class CatalogueTests(TestCase):
+    """The deterministic catalogue + generic run dispatcher (no AI)."""
     @classmethod
     def setUpTestData(cls):
+        cls.egy = Country.objects.create(name='Egypt', code='EGY', region='ARAB')
         cls.tun = Country.objects.create(name='Tunisia', code='TUN', region='ARAB')
-        Country.objects.create(name='Egypt', code='EGY', region='ARAB')
-        cls.free50 = Event.objects.create(name='50 M Freestyle', distance=50,
-                                          stroke='Freestyle', is_relay=False)
+        cls.event = Event.objects.create(name='100 M Freestyle', distance=100,
+                                         stroke='Freestyle', is_relay=False)
+        cls.meet = Championship.objects.create(
+            name='Arab Champs', date='2026-05-01', pool='LCM', country=cls.egy)
+        cls.s1 = Swimmer.objects.create(name='Ali TAMER', sex='M', nationality=cls.egy)
+        cls.s2 = Swimmer.objects.create(name='Rami SFAXI', sex='M', nationality=cls.tun)
+        cls.r1 = Result.objects.create(
+            swimmer=cls.s1, championship=cls.meet, event=cls.event,
+            round_type='Finals', time_centiseconds=5000, fina_points=800,
+            team='GEZIRA', age_at_competition=19)
+        cls.r2 = Result.objects.create(
+            swimmer=cls.s2, championship=cls.meet, event=cls.event,
+            round_type='Finals', time_centiseconds=5100, fina_points=750,
+            team='CNTUN', age_at_competition=25)
+        Medal.objects.create(swimmer=cls.s1, championship=cls.meet,
+                             event=cls.event, medal_type='GOLD',
+                             result=cls.r1, nationality=cls.egy)
+        Record.objects.create(swimmer=cls.s1, event=cls.event,
+                              record_type='ARAB', pool='LCM',
+                              time_centiseconds=5000,
+                              result_date='2026-05-01', result=cls.r1)
 
-    def test_fastest_times_question(self):
-        from .views import _heuristic_plan
-        plan = _heuristic_plan('give me the fastest 10 times for all tunisian '
-                               'swimmers in all meets for the 50 freestyle '
-                               'in the last 6 months')
-        self.assertEqual(plan['tab'], 'times')
-        self.assertEqual(plan['limit'], 10)
-        self.assertEqual(plan['filters']['country'], 'TUN')
-        self.assertEqual(plan['filters']['event'], self.free50.id)
-        self.assertIn('date_from', plan['filters'])
+    def test_catalogue_lists_ten_sections(self):
+        d = self.client.get('/api/v1/reports/catalogue/').json()
+        self.assertEqual(len(d['sections']), 10)
+        ranking = next(s for s in d['sections'] if s['id'] == 'ranking')
+        self.assertTrue(ranking['reports'])
+        rpt = ranking['reports'][0]
+        self.assertIn('filters', rpt)
+        self.assertNotIn('runner', rpt)  # runner never serialised
 
-    def test_medals_by_club(self):
-        from .views import _heuristic_plan
-        plan = _heuristic_plan('medal table by club for egyptian swimmers in 2025')
-        self.assertEqual(plan['tab'], 'medals')
-        self.assertEqual(plan.get('group'), 'club')
-        self.assertEqual(plan['filters']['country'], 'EGY')
-        self.assertEqual(plan['filters']['date_from'], '2025-01-01')
+    def test_run_unknown_report_404(self):
+        res = self.client.get('/api/v1/reports/run/ranking/nope/')
+        self.assertEqual(res.status_code, 404)
 
-    def test_per_event_breakdown(self):
-        from .views import _heuristic_plan
-        plan = _heuristic_plan('10 fastest egyptians in each event')
-        self.assertEqual(plan['tab'], 'times')
-        self.assertTrue(plan['per_event'])
-        self.assertEqual(plan['limit'], 10)
-        self.assertEqual(plan['filters']['country'], 'EGY')
-        self.assertNotIn('event', plan['filters'])
+    def test_run_missing_required_filter_400(self):
+        # ranking fastest_in_event requires an event
+        res = self.client.get('/api/v1/reports/run/ranking/fastest_in_event/')
+        self.assertEqual(res.status_code, 400)
 
-    def test_medal_table_for_clubs(self):
-        from .views import _heuristic_plan
-        plan = _heuristic_plan('medal table for clubs in tunisia meets this year')
-        self.assertEqual(plan['tab'], 'medals')
-        self.assertEqual(plan.get('group'), 'club')
+    def test_run_ranking_returns_rows_columns_meta(self):
+        res = self.client.get(
+            f'/api/v1/reports/run/ranking/fastest_in_event/?event={self.event.id}')
+        self.assertEqual(res.status_code, 200)
+        d = res.json()
+        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
+        self.assertEqual(d['rows'][0]['time'], '50.00')
+        self.assertTrue(d['columns'])
+        for key in ('source', 'coverage', 'updated'):
+            self.assertIn(key, d['meta'])
+        self.assertEqual(d['meta']['updated'], '2026-05-01')
 
-    def test_validate_plan_championship(self):
-        from .views import _validate_plan
-        meet = Championship.objects.create(
-            name='Arab Champs 2025', date='2025-05-01', pool='LCM',
-            country=self.tun)
-        plan = _validate_plan({'tab': 'medals',
-                               'filters': {'championship': meet.id}})
-        self.assertEqual(plan['filters']['championship'], meet.id)
-        self.assertEqual(plan['championship_name'], 'Arab Champs 2025')
-        # unknown id is dropped
-        plan = _validate_plan({'tab': 'medals',
-                               'filters': {'championship': 999999}})
-        self.assertNotIn('championship', plan['filters'])
+    def test_run_medals_decorated(self):
+        d = self.client.get(
+            '/api/v1/reports/run/medals/most_decorated/').json()
+        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
+        self.assertEqual(d['rows'][0]['gold'], 1)
 
-    def test_women_under_18(self):
-        from .views import _heuristic_plan
-        plan = _heuristic_plan('top 20 women under 18 in 50 free long course')
-        self.assertEqual(plan['filters']['gender'], 'F')
-        self.assertEqual(plan['filters']['age_max'], 17)
-        self.assertEqual(plan['filters']['pool'], 'LCM')
-        self.assertEqual(plan['limit'], 20)
+    def test_run_records_standing(self):
+        d = self.client.get(
+            '/api/v1/reports/run/records/standing_on_date/').json()
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['time'], '50.00')
+        self.assertEqual(d['rows'][0]['type'], 'Arab')
+
+    def test_run_age_extremes(self):
+        d = self.client.get(
+            '/api/v1/reports/run/age/youngest_oldest/').json()
+        bands = {r['band'] for r in d['rows']}
+        self.assertEqual(bands, {'Youngest', 'Oldest'})
+
+    def test_run_most_under_barrier(self):
+        d = self.client.get(
+            f'/api/v1/reports/run/most/swims_under_barrier/'
+            f'?event={self.event.id}&barrier=51.00').json()
+        rows = {r['swimmer']: r for r in d['rows']}
+        # both are at or under 51.00; Ali (50.00) and Rami (51.00)
+        self.assertEqual(rows['Ali TAMER']['swims'], 1)
+
+    def test_run_first_under_barrier(self):
+        d = self.client.get(
+            f'/api/v1/reports/run/first/first_under_barrier/'
+            f'?event={self.event.id}&barrier=50.50').json()
+        # only Ali is under 50.50
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
+
+    def test_run_swimmer_profile(self):
+        d = self.client.get(
+            f'/api/v1/reports/run/swimmers/profile/?swimmer={self.s1.id}').json()
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['event'], '100 M Freestyle')

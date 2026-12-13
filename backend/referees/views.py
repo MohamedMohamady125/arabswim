@@ -1,18 +1,26 @@
 from rest_framework import viewsets, filters
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from .models import Referee
-from .serializers import RefereeSerializer
+from .models import Referee, RefereeExperience, RefereeEducation, RefereeCertification
+from .serializers import (
+    RefereeSerializer, RefereeExperienceSerializer,
+    RefereeEducationSerializer, RefereeCertificationSerializer,
+)
 
 
 class RefereeViewSet(viewsets.ModelViewSet):
-    """Mirrors CoachViewSet: public reads, admin writes (site default
-    IsAdminOrReadOnly), same country/level/availability filters."""
-    queryset = Referee.objects.select_related('nationality')
+    """Mirrors CoachViewSet: public reads; writes for admins and the
+    referee's own self-claimed account (CanManageReferee)."""
+    queryset = (Referee.objects.select_related('nationality')
+                .prefetch_related('experiences', 'education', 'certification_rows'))
     serializer_class = RefereeSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'organization', 'specializations', 'city']
     ordering_fields = ['name', 'years_experience', 'created_at']
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        from core.permissions import CanManageReferee
+        return [CanManageReferee()]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -31,3 +39,36 @@ class RefereeViewSet(viewsets.ModelViewSet):
         if available is not None:
             qs = qs.filter(is_available=available.lower() == 'true')
         return qs
+
+
+class _RefereeChildViewSet(viewsets.ModelViewSet):
+    """Shared base for the referee résumé child collections. Public read;
+    writes gated by CanManageReferee (admin / owning referee).
+    Filter a collection to one referee with ?referee=<id>."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        from core.permissions import CanManageReferee
+        return [CanManageReferee()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        referee = self.request.query_params.get('referee')
+        if referee:
+            qs = qs.filter(referee_id=referee) if referee.isdigit() else qs.none()
+        return qs
+
+
+class RefereeExperienceViewSet(_RefereeChildViewSet):
+    queryset = RefereeExperience.objects.select_related('referee')
+    serializer_class = RefereeExperienceSerializer
+
+
+class RefereeEducationViewSet(_RefereeChildViewSet):
+    queryset = RefereeEducation.objects.select_related('referee')
+    serializer_class = RefereeEducationSerializer
+
+
+class RefereeCertificationViewSet(_RefereeChildViewSet):
+    queryset = RefereeCertification.objects.select_related('referee')
+    serializer_class = RefereeCertificationSerializer

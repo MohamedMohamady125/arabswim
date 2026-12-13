@@ -9,6 +9,8 @@ class User(AbstractUser):
         ('CLUB', 'Club'),
         ('ACADEMY', 'Academy'),
         ('FEDERATION', 'Federation'),
+        ('COACH', 'Coach'),
+        ('REFEREE', 'Referee'),
         ('VIEWER', 'Viewer'),
     ]
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='VIEWER')
@@ -23,6 +25,12 @@ class User(AbstractUser):
     )
     academy = models.ForeignKey(
         'academies.Academy', null=True, blank=True, on_delete=models.SET_NULL, related_name='accounts'
+    )
+    coach = models.OneToOneField(
+        'coaches.Coach', null=True, blank=True, on_delete=models.SET_NULL, related_name='account'
+    )
+    referee = models.OneToOneField(
+        'referees.Referee', null=True, blank=True, on_delete=models.SET_NULL, related_name='account'
     )
     # A "form only" account (created from a no-tabs invite) only ever sees a
     # single blank form of its entity — never the profile tabs or any other page.
@@ -179,7 +187,8 @@ class Invite(models.Model):
     that entity's page — the admin vouches for them by sending the link, so
     there is no password to pass around and no ID check."""
     KIND_CHOICES = [('ACADEMY', 'Academy'), ('CLUB', 'Club'),
-                    ('FEDERATION', 'Federation'), ('ATHLETE', 'Swimmer')]
+                    ('FEDERATION', 'Federation'), ('ATHLETE', 'Swimmer'),
+                    ('COACH', 'Coach'), ('REFEREE', 'Referee')]
     VALID_DAYS = 30
 
     token = models.CharField(max_length=64, unique=True, default=_invite_token, editable=False)
@@ -188,6 +197,8 @@ class Invite(models.Model):
     team = models.ForeignKey('teams.Team', null=True, blank=True, on_delete=models.CASCADE, related_name='invites')
     country = models.ForeignKey('core.Country', null=True, blank=True, on_delete=models.CASCADE, related_name='invites')
     swimmer = models.ForeignKey('swimmers.Swimmer', null=True, blank=True, on_delete=models.CASCADE, related_name='invites')
+    coach = models.ForeignKey('coaches.Coach', null=True, blank=True, on_delete=models.CASCADE, related_name='invites')
+    referee = models.ForeignKey('referees.Referee', null=True, blank=True, on_delete=models.CASCADE, related_name='invites')
     created_by = models.ForeignKey('core.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='invites_created')
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(default=_invite_expiry)
@@ -202,7 +213,8 @@ class Invite(models.Model):
         ordering = ['-created_at']
 
     # which field holds the entity for each kind
-    TARGET_FIELD = {'ACADEMY': 'academy', 'CLUB': 'team', 'FEDERATION': 'country', 'ATHLETE': 'swimmer'}
+    TARGET_FIELD = {'ACADEMY': 'academy', 'CLUB': 'team', 'FEDERATION': 'country',
+                    'ATHLETE': 'swimmer', 'COACH': 'coach', 'REFEREE': 'referee'}
 
     @property
     def target(self):

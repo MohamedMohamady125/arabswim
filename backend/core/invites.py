@@ -44,6 +44,12 @@ def _target_model(kind):
         return Team
     if kind == 'FEDERATION':
         return Country
+    if kind == 'COACH':
+        from coaches.models import Coach
+        return Coach
+    if kind == 'REFEREE':
+        from referees.models import Referee
+        return Referee
     from swimmers.models import Swimmer
     return Swimmer
 
@@ -51,9 +57,9 @@ def _target_model(kind):
 def existing_account(kind, target):
     """The account that already owns this entity, if any (one owner each)."""
     field = Invite.TARGET_FIELD[kind]
-    if kind == 'ATHLETE':
-        # a swimmer is linked one-to-one, whatever the account's role says
-        return User.objects.filter(swimmer=target).first()
+    if kind in ('ATHLETE', 'COACH', 'REFEREE'):
+        # linked one-to-one, whatever the account's role says
+        return User.objects.filter(**{field: target}).first()
     return User.objects.filter(role=kind, **{field: target}).first()
 
 
@@ -71,6 +77,12 @@ def describe_target(request, kind, target):
     elif kind == 'FEDERATION':
         out.update(name=f'{target.name} Swimming Federation', flag_code=target.code,
                    path=f'/countries/{target.pk}')
+    elif kind == 'COACH':
+        out.update(image=_file_url(request, target.photo), path=f'/coaches/{target.pk}',
+                   flag_code=getattr(target.nationality, 'code', None))
+    elif kind == 'REFEREE':
+        out.update(image=_file_url(request, target.photo), path=f'/referees/{target.pk}',
+                   flag_code=getattr(target.nationality, 'code', None))
     else:
         out.update(image=_file_url(request, target.photo), path=f'/swimmers/{target.pk}',
                    flag_code=getattr(target.nationality, 'code', None))
@@ -99,7 +111,8 @@ def invite_payload(request, inv, admin=False):
 def invites(request):
     if request.method == 'GET':
         qs = (Invite.objects
-              .select_related('academy__country', 'team__country', 'country', 'swimmer__nationality', 'used_by'))
+              .select_related('academy__country', 'team__country', 'country', 'swimmer__nationality',
+                              'coach__nationality', 'referee__nationality', 'used_by'))
         kind = str(request.query_params.get('kind', '')).upper()
         if kind in Invite.TARGET_FIELD:
             qs = qs.filter(kind=kind)
@@ -107,7 +120,7 @@ def invites(request):
 
     kind = str(request.data.get('kind', '')).upper()
     if kind not in Invite.TARGET_FIELD:
-        return Response({'error': 'kind must be ACADEMY, CLUB, FEDERATION or ATHLETE'}, status=400)
+        return Response({'error': 'kind must be ACADEMY, CLUB, FEDERATION, ATHLETE, COACH or REFEREE'}, status=400)
     target = _target_model(kind).objects.filter(pk=request.data.get('target')).first()
     if target is None:
         return Response({'error': 'Pick who the link is for'}, status=400)
@@ -173,7 +186,8 @@ class _InviteRateThrottle(AnonRateThrottle):
 @throttle_classes([_InviteRateThrottle])
 def open_invite(request, token):
     inv = (Invite.objects
-           .select_related('academy__country', 'team__country', 'country', 'swimmer__nationality')
+           .select_related('academy__country', 'team__country', 'country', 'swimmer__nationality',
+                           'coach__nationality', 'referee__nationality')
            .filter(token=token).first())
     if inv is None or inv.target is None:
         return Response({'error': 'This link is not valid. Check that you copied all of it.'}, status=404)

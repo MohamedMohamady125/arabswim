@@ -42,6 +42,91 @@ def user_can_set_swimmer_photo(user, swimmer):
     return False
 
 
+def user_can_edit_coach(user, coach):
+    """Who may edit a coach row and its résumé children: an admin; the
+    team-portal manager of the coach's team; the coach's own account."""
+    if is_admin(user):
+        return True
+    if not (user and user.is_authenticated) or coach is None:
+        return False
+    if getattr(user, 'coach_id', None) and user.coach_id == coach.id:
+        return True
+    team = getattr(coach, 'team', None)
+    return team is not None and user_manages_team(user, team)
+
+
+def user_can_edit_referee(user, referee):
+    """Who may edit a referee row and its résumé children: an admin or the
+    referee's own account (referees have no team, so no portal manager)."""
+    if is_admin(user):
+        return True
+    if not (user and user.is_authenticated) or referee is None:
+        return False
+    return bool(getattr(user, 'referee_id', None) and user.referee_id == referee.id)
+
+
+class CanManageCoach(BasePermission):
+    """Coaches directory + résumé rows (Experience/Education/Certification).
+    Reads for everyone. Writes for admins, the team-portal manager of the
+    coach's team, and the coach's own self-claimed account. Creating a new
+    Coach needs a managed `team`; creating a child row needs edit rights on
+    the `coach` it hangs off — a self-claimed coach can only touch own rows."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if is_admin(user):
+            return True
+        if getattr(view, 'action', None) == 'create':
+            coach_id = request.data.get('coach')
+            if coach_id:
+                from coaches.models import Coach
+                return user_can_edit_coach(user, Coach.objects.filter(pk=coach_id).first())
+            team_id = request.data.get('team')
+            if team_id:
+                from teams.models import Team
+                return user_manages_team(user, Team.objects.filter(pk=team_id).first())
+            return False
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        coach = obj if obj.__class__.__name__ == 'Coach' else getattr(obj, 'coach', None)
+        return user_can_edit_coach(request.user, coach)
+
+
+class CanManageReferee(BasePermission):
+    """Referees directory + résumé rows. Reads for everyone. Writes for
+    admins and the referee's own self-claimed account. Creating a new Referee
+    stays admin-only; creating a child row needs edit rights on its `referee`."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if is_admin(user):
+            return True
+        if getattr(view, 'action', None) == 'create':
+            ref_id = request.data.get('referee')
+            if ref_id:
+                from referees.models import Referee
+                return user_can_edit_referee(user, Referee.objects.filter(pk=ref_id).first())
+            return False
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        referee = obj if obj.__class__.__name__ == 'Referee' else getattr(obj, 'referee', None)
+        return user_can_edit_referee(request.user, referee)
+
+
 class IsAdmin(BasePermission):
     def has_permission(self, request, view):
         return is_admin(request.user)

@@ -5,7 +5,7 @@ import {
   User, Layers, SkipForward, Flag as FlagIcon, Download, ArrowLeft,
 } from 'lucide-react'
 import { getReportCatalogue, runReport } from '../api/reports'
-import { getChampionships } from '../api/championships'
+import { getChampionships, getClassifications, getSubClassifications } from '../api/championships'
 import { getCountries, getEvents } from '../api/core'
 import { searchSwimmers } from '../api/swimmers'
 import Flag from '../components/Flag'
@@ -130,6 +130,21 @@ function FilterInput({ f, value, onChange, lookups }) {
         <select className="select" style={CTRL} aria-label={f.label} value={value} onChange={(e) => set(e.target.value)}>
           <option value="">All countries</option>
           {lookups.countries.map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
+        </select>
+      )
+    case 'classification':
+      return (
+        <select className="select" style={CTRL} aria-label={f.label} value={value} onChange={(e) => set(e.target.value)}>
+          <option value="">All classifications</option>
+          {lookups.classifications.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      )
+    case 'sub_classification':
+      return (
+        <select className="select" style={CTRL} aria-label={f.label} value={value}
+          disabled={!lookups.subClasses.length} onChange={(e) => set(e.target.value)}>
+          <option value="">{lookups.subClasses.length ? 'All sub-classifications' : 'Pick a classification first'}</option>
+          {lookups.subClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       )
     case 'championship':
@@ -337,13 +352,27 @@ export default function Reports() {
   const [countries, setCountries] = useState([])
   const [events, setEvents] = useState([])
   const [championships, setChampionships] = useState([])
+  const [classifications, setClassifications] = useState([])
+  const [subClasses, setSubClasses] = useState([])
 
   useEffect(() => {
     getReportCatalogue().then((res) => setSections(res.data.sections)).catch(() => setSections([]))
     getCountries().then((res) => setCountries(list(res.data))).catch(() => {})
     getEvents().then((res) => setEvents(list(res.data))).catch(() => {})
     getChampionships({ page_size: 500 }).then((res) => setChampionships(list(res.data))).catch(() => {})
+    getClassifications().then((res) => setClassifications(list(res.data))).catch(() => {})
   }, [])
+
+  // sub-classifications belong to one classification: reload the list when it
+  // changes and drop a sub pick that no longer applies
+  const classificationValue = values.classification || ''
+  useEffect(() => {
+    setValues((prev) => (prev.sub_classification ? { ...prev, sub_classification: '' } : prev))
+    if (!classificationValue) { setSubClasses([]); return }
+    getSubClassifications(classificationValue)
+      .then((res) => setSubClasses(list(res.data)))
+      .catch(() => setSubClasses([]))
+  }, [classificationValue])
 
   const eventGroups = useMemo(() => {
     const by = new Map()
@@ -353,7 +382,7 @@ export default function Reports() {
     }
     return [...by.entries()].map(([stroke, evs]) => ({ stroke, events: evs }))
   }, [events])
-  const lookups = { countries, eventGroups, championships }
+  const lookups = { countries, eventGroups, championships, classifications, subClasses }
 
   const step = result ? 2 : section ? 1 : 0
 
@@ -393,9 +422,11 @@ export default function Reports() {
       else if (f.type === 'country') parts.push(v)
       else if (f.type === 'barrier') parts.push(`Under ${v}`)
       else if (f.type === 'limit') parts.push(`Top ${v}`)
+      else if (f.type === 'classification') { const c = classifications.find((x) => String(x.id) === v); if (c) parts.push(c.name) }
+      else if (f.type === 'sub_classification') { const c = subClasses.find((x) => String(x.id) === v); if (c) parts.push(c.name) }
     }
     return parts.join(' · ')
-  }, [report, values, events])
+  }, [report, values, events, classifications, subClasses])
 
   if (sections === null) return <Loading label="Loading report catalogue" />
 

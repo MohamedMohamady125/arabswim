@@ -3,7 +3,8 @@ from django.test import TestCase
 
 from core.models import Country, Event
 from swimmers.models import Swimmer
-from championships.models import Championship, Result
+from championships.models import (Championship, Classification, Result,
+                                  SubClassification)
 from medals.models import Medal
 from records.models import Record
 
@@ -228,8 +229,15 @@ class CatalogueTests(TestCase):
         cls.tun = Country.objects.create(name='Tunisia', code='TUN', region='ARAB')
         cls.event = Event.objects.create(name='100 M Freestyle', distance=100,
                                          stroke='Freestyle', is_relay=False)
+        cls.cls_arab = Classification.objects.create(name='Arab Championships')
+        cls.cls_natl = Classification.objects.create(name='National')
+        cls.sub_senior = SubClassification.objects.create(
+            name='Senior', classification=cls.cls_arab)
+        cls.sub_junior = SubClassification.objects.create(
+            name='Junior', classification=cls.cls_arab)
         cls.meet = Championship.objects.create(
-            name='Arab Champs', date='2026-05-01', pool='LCM', country=cls.egy)
+            name='Arab Champs', date='2026-05-01', pool='LCM', country=cls.egy,
+            classification=cls.cls_arab, sub_classification=cls.sub_senior)
         cls.s1 = Swimmer.objects.create(name='Ali TAMER', sex='M', nationality=cls.egy)
         cls.s2 = Swimmer.objects.create(name='Rami SFAXI', sex='M', nationality=cls.tun)
         cls.r1 = Result.objects.create(
@@ -247,6 +255,22 @@ class CatalogueTests(TestCase):
                               record_type='ARAB', pool='LCM',
                               time_centiseconds=5000,
                               result_date='2026-05-01', result=cls.r1)
+        # A National-classified meet with a faster swim, medal and newer
+        # record: classification filters must cleanly split the two meets.
+        cls.meet_natl = Championship.objects.create(
+            name='Egyptian Nationals', date='2026-06-01', pool='LCM',
+            country=cls.egy, classification=cls.cls_natl)
+        cls.r3 = Result.objects.create(
+            swimmer=cls.s2, championship=cls.meet_natl, event=cls.event,
+            round_type='Finals', time_centiseconds=4900, fina_points=850,
+            team='CNTUN', age_at_competition=26)
+        Medal.objects.create(swimmer=cls.s2, championship=cls.meet_natl,
+                             event=cls.event, medal_type='GOLD',
+                             result=cls.r3, nationality=cls.tun)
+        Record.objects.create(swimmer=cls.s2, event=cls.event,
+                              record_type='ARAB', pool='LCM',
+                              time_centiseconds=4900,
+                              result_date='2026-06-01', result=cls.r3)
 
     def test_catalogue_lists_ten_sections(self):
         d = self.client.get('/api/v1/reports/catalogue/').json()
@@ -271,25 +295,82 @@ class CatalogueTests(TestCase):
             f'/api/v1/reports/run/ranking/fastest_in_event/?event={self.event.id}')
         self.assertEqual(res.status_code, 200)
         d = res.json()
-        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
-        self.assertEqual(d['rows'][0]['time'], '50.00')
+        self.assertEqual(d['rows'][0]['swimmer'], 'Rami SFAXI')
+        self.assertEqual(d['rows'][0]['time'], '49.00')
         self.assertTrue(d['columns'])
         for key in ('source', 'coverage', 'updated'):
             self.assertIn(key, d['meta'])
-        self.assertEqual(d['meta']['updated'], '2026-05-01')
+        self.assertEqual(d['meta']['updated'], '2026-06-01')
 
     def test_run_medals_decorated(self):
         d = self.client.get(
             '/api/v1/reports/run/medals/most_decorated/').json()
-        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
-        self.assertEqual(d['rows'][0]['gold'], 1)
+        rows = {r['swimmer']: r for r in d['rows']}
+        self.assertEqual(rows['Ali TAMER']['gold'], 1)
+        self.assertEqual(rows['Rami SFAXI']['gold'], 1)
 
     def test_run_records_standing(self):
         d = self.client.get(
             '/api/v1/reports/run/records/standing_on_date/').json()
         self.assertEqual(len(d['rows']), 1)
-        self.assertEqual(d['rows'][0]['time'], '50.00')
+        self.assertEqual(d['rows'][0]['time'], '49.00')
         self.assertEqual(d['rows'][0]['type'], 'Arab')
+        # as_of before the Nationals: the older mark is the standing one
+        d = self.client.get(
+            '/api/v1/reports/run/records/standing_on_date/?as_of=2026-05-15').json()
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['time'], '50.00')
+
+    def test_every_report_offers_classification_pair(self):
+        d = self.client.get('/api/v1/reports/catalogue/').json()
+        for sec in d['sections']:
+            for rpt in sec['reports']:
+                keys = [f['key'] for f in rpt['filters']]
+                self.assertIn('classification', keys,
+                              f"{rpt['id']} missing classification")
+                self.assertIn('sub_classification', keys,
+                              f"{rpt['id']} missing sub_classification")
+
+    def test_classification_filters_results_reports(self):
+        base = f'/api/v1/reports/run/ranking/fastest_in_event/?event={self.event.id}'
+        d = self.client.get(f'{base}&classification={self.cls_arab.id}').json()
+        self.assertEqual([r['swimmer'] for r in d['rows']],
+                         ['Ali TAMER', 'Rami SFAXI'])  # Arab meet swims only
+        d = self.client.get(f'{base}&classification={self.cls_natl.id}').json()
+        self.assertEqual([r['swimmer'] for r in d['rows']], ['Rami SFAXI'])
+        self.assertEqual(d['rows'][0]['time'], '49.00')
+
+    def test_sub_classification_filters_results_reports(self):
+        base = f'/api/v1/reports/run/ranking/fastest_in_event/?event={self.event.id}'
+        d = self.client.get(f'{base}&sub_classification={self.sub_senior.id}').json()
+        self.assertEqual(len(d['rows']), 2)  # both Arab-meet swims are Senior
+        d = self.client.get(f'{base}&sub_classification={self.sub_junior.id}').json()
+        self.assertEqual(d['rows'], [])
+
+    def test_classification_filters_medals_reports(self):
+        d = self.client.get('/api/v1/reports/run/medals/most_decorated/'
+                            f'?classification={self.cls_arab.id}').json()
+        self.assertEqual([r['swimmer'] for r in d['rows']], ['Ali TAMER'])
+        d = self.client.get('/api/v1/reports/run/medals/table_by_country/'
+                            f'?classification={self.cls_natl.id}').json()
+        self.assertEqual([r['country'] for r in d['rows']], ['Tunisia'])
+
+    def test_classification_filters_records_standing(self):
+        # scope to the Arab meet: its (older) record is the standing one
+        d = self.client.get('/api/v1/reports/run/records/standing_on_date/'
+                            f'?classification={self.cls_arab.id}').json()
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['time'], '50.00')
+        d = self.client.get('/api/v1/reports/run/records/standing_on_date/'
+                            f'?sub_classification={self.sub_junior.id}').json()
+        self.assertEqual(d['rows'], [])
+
+    def test_classification_filters_barrier_reports(self):
+        base = (f'/api/v1/reports/run/most/swims_under_barrier/'
+                f'?event={self.event.id}&barrier=51.00')
+        d = self.client.get(f'{base}&classification={self.cls_natl.id}').json()
+        rows = {r['swimmer']: r for r in d['rows']}
+        self.assertEqual(list(rows), ['Rami SFAXI'])
 
     def test_run_age_extremes(self):
         d = self.client.get(
@@ -309,9 +390,9 @@ class CatalogueTests(TestCase):
         d = self.client.get(
             f'/api/v1/reports/run/first/first_under_barrier/'
             f'?event={self.event.id}&barrier=50.50').json()
-        # only Ali is under 50.50
-        self.assertEqual(len(d['rows']), 1)
-        self.assertEqual(d['rows'][0]['swimmer'], 'Ali TAMER')
+        # Ali (50.00, May) and Rami (49.00, June) are under 50.50
+        self.assertEqual(len(d['rows']), 2)
+        self.assertIn('Ali TAMER', {r['swimmer'] for r in d['rows']})
 
     def test_run_swimmer_profile(self):
         d = self.client.get(

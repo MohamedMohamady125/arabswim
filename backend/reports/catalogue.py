@@ -117,6 +117,12 @@ def _r_records_standing(request):
         qs = qs.filter(result_date__lte=p['as_of'])
     if p.get('record_type'):
         qs = qs.filter(record_type=p['record_type'].upper())
+    # classification narrows through the record's source swim; manually added
+    # records without a linked result have no meet and drop out of the scope
+    if _int_param(p, 'classification') is not None:
+        qs = qs.filter(result__championship__classification_id=_int_param(p, 'classification'))
+    if _int_param(p, 'sub_classification') is not None:
+        qs = qs.filter(result__championship__sub_classification_id=_int_param(p, 'sub_classification'))
     if p.get('pool'):
         qs = qs.filter(pool=p['pool'])
     if _int_param(p, 'event') is not None:
@@ -388,6 +394,12 @@ F_AGE_MIN = F_('age_min', 'Min age', 'number')
 F_AGE_MAX = F_('age_max', 'Max age', 'number')
 F_BARRIER = F_('barrier', 'Time barrier (e.g. 25.50 or 1:02.30)', 'barrier',
                required=True)
+# Meet classification pair. The shared _filtered_results/_filtered_medals
+# helpers already honour both params, so every report built on them gets the
+# narrowing for free; records narrow via their source result's championship.
+F_CLASSIFICATION = F_('classification', 'Classification', 'classification')
+F_SUBCLASS = F_('sub_classification', 'Sub-classification', 'sub_classification')
+F_CLASS_PAIR = [F_CLASSIFICATION, F_SUBCLASS]
 
 
 # ── the registry ──────────────────────────────────────────────────────────────
@@ -421,7 +433,8 @@ REPORTS = [
      'filters': [dict(F_EVENT, required=True), F_POOL, F_GENDER, F_COUNTRY,
                  F_AGE_MIN, F_AGE_MAX, F_DATE_FROM, F_DATE_TO,
                  F_('best_per_swimmer', 'One row per swimmer', 'bool'),
-                 F_LIMIT],
+                 F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_ranking_fastest},
 
     {'section': 'records', 'id': 'standing_on_date', 'render': 'table',
@@ -429,69 +442,79 @@ REPORTS = [
      'desc': 'The record that was current on a given date, per event and level.',
      'filters': [F_('as_of', 'As of date', 'date'),
                  F_('record_type', 'Level', 'record_type'), F_POOL, F_GENDER,
-                 F_EVENT, F_COUNTRY, F_LIMIT],
+                 F_EVENT, F_COUNTRY, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_records_standing},
 
     {'section': 'medals', 'id': 'most_decorated', 'render': 'table',
      'title': 'Most decorated swimmers',
      'desc': 'Swimmers ranked by golds, then silvers, then bronzes.',
      'filters': [F_COUNTRY, F_GENDER, F_POOL, F_EVENT, F_DATE_FROM, F_DATE_TO,
-                 F_LIMIT],
+                 F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_medals_decorated},
 
     {'section': 'medals', 'id': 'table_by_country', 'render': 'table',
      'title': 'Medal table by country',
      'desc': 'Gold / silver / bronze tally grouped by represented country.',
-     'filters': [F_GENDER, F_POOL, F_EVENT, F_DATE_FROM, F_DATE_TO, F_LIMIT],
+     'filters': [F_GENDER, F_POOL, F_EVENT, F_DATE_FROM, F_DATE_TO, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_medals_country},
 
     {'section': 'participation', 'id': 'championship_recap', 'render': 'table',
      'title': 'Championship recap',
      'desc': 'Per-country participation for one championship.',
      'filters': [dict(F_('championship', 'Championship', 'championship'),
-                      required=True), F_GENDER, F_LIMIT],
+                      required=True), F_GENDER, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_participation_recap},
 
     {'section': 'age', 'id': 'youngest_oldest', 'render': 'table',
      'title': 'Youngest and oldest competitors',
      'desc': 'The youngest and oldest swimmers in the selection.',
      'filters': [F_GENDER, F_COUNTRY, F_EVENT, F_POOL, F_DATE_FROM, F_DATE_TO,
-                 F_LIMIT],
+                 F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_age_extremes},
 
     {'section': 'performance', 'id': 'season_best', 'render': 'table',
      'title': 'Season-best progression',
      'desc': "One swimmer's fastest time each year in one event.",
      'filters': [dict(F_('swimmer', 'Swimmer', 'swimmer'), required=True),
-                 dict(F_EVENT, required=True), F_POOL],
+                 dict(F_EVENT, required=True), F_POOL,
+                 *F_CLASS_PAIR],
      'runner': _r_performance_season_best},
 
     {'section': 'swimmers', 'id': 'profile', 'render': 'table',
      'title': 'Swimmer profile',
      'desc': 'Every event a swimmer has raced, with their best time in each.',
      'filters': [dict(F_('swimmer', 'Swimmer', 'swimmer'), required=True),
-                 F_POOL],
+                 F_POOL,
+                 *F_CLASS_PAIR],
      'runner': _r_swimmers_profile},
 
     {'section': 'most', 'id': 'swims_under_barrier', 'render': 'table',
      'title': 'Most swims under a time barrier',
      'desc': 'Who has gone under a target time the most times.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_DATE_FROM, F_DATE_TO, F_LIMIT],
+                 F_COUNTRY, F_DATE_FROM, F_DATE_TO, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_most_under_barrier},
 
     {'section': 'last', 'id': 'recent_under_barrier', 'render': 'table',
      'title': 'Most recent swim under a time barrier',
      'desc': 'The latest swims to break a target time.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_LIMIT],
+                 F_COUNTRY, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_last_under_barrier},
 
     {'section': 'first', 'id': 'first_under_barrier', 'render': 'table',
      'title': 'First swimmer under a time barrier',
      'desc': 'The first time each swimmer broke a target time.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_LIMIT],
+                 F_COUNTRY, F_LIMIT,
+                 *F_CLASS_PAIR],
      'runner': _r_first_under_barrier},
 ]
 

@@ -243,8 +243,12 @@ a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2p
   /* the count-only meta row duplicates the per-section counts — drop it;
      it returns when the Clear-filters escape hatch is needed */
   .records-page .filterbar-meta:not(:has(.filterbar-clear)) { display: none; }
-  /* section kickers: hide the book/pool words the filter bar already shows */
-  .records-page .rf-dup { display: none; }
+  /* kickers/words that only repeat what the filter bar already shows */
+  .rf-dup { display: none; }
+  /* list pages: filters stay reachable while scrolling (wrapper div, see records) */
+  .fb-sticky { position: sticky; top: 0; z-index: 20; }
+  /* calendar: the Year/Country labels above the selects — the values speak */
+  .cal-field > span { display: none; }
 }
 /* per-section record count: phone-only stand-in for the hidden meta count */
 @media (min-width: 641px) { .rf-count { display: none; } }

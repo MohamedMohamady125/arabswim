@@ -183,7 +183,10 @@ export default function Rankings() {
               onChange={setGender}
             />
             <Seg
-              options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]}
+              options={[
+                { value: 'LCM', label: <>LCM<span className="rf-long"> (50m)</span></> },
+                { value: 'SCM', label: <>SCM<span className="rf-long"> (25m)</span></> },
+              ]}
               value={pool}
               onChange={setPool}
             />
@@ -239,8 +242,9 @@ export default function Rankings() {
               <h2 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 20, letterSpacing: '0.01em' }}>
                 {selectedEvent.name}
               </h2>
-              {/* Working Memory: the heading repeats every choice that shaped this list */}
-              <span className="kicker">
+              {/* Working Memory: the heading repeats every choice that shaped this
+                  list — on phones it hides (.rf-dup), the filter bar is right above */}
+              <span className="kicker rf-dup">
                 {scope === 'national' ? (countryName || 'National') : SCOPE_LABEL[scope]} · {gender === 'M' ? 'Men' : 'Women'} · {POOL_LABEL[pool]} · {year || 'All-time'}{ageGroup !== 'OPEN' ? ` · ${ageGroup}` : ''}
               </span>
             </div>

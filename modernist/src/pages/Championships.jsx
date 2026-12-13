@@ -200,7 +200,7 @@ export default function Championships() {
       {/* filter bar — Common Region: every filter in one bar with the count.
           Hick's Law: search, year and pool up front; country and classification
           (rarely used) sit behind "More filters". */}
-      <div className="meets-fb">
+      <div className="meets-fb fb-sticky">
       <FilterBar count={failed ? null : filtered.length} noun={filtered.length === 1 ? 'meet' : 'meets'} active={filtersActive} onClear={clearFilters}>
         <input
           className="input"

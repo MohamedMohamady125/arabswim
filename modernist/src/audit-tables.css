@@ -26,9 +26,11 @@
   .at-medals .medals-table th:last-child { width: 88px; }
 }
 @media (max-width: 900px) {
-  /* both pickers the same full width */
+  /* pickers pair up two per row; the championship picker (long names) keeps
+     a full row of its own */
   .at-medals-fb .filterbar-controls .select,
-  .at-medals-fb .filterbar-controls .input { flex: 1 1 100% !important; width: 100% !important; max-width: none !important; min-height: 40px; }
+  .at-medals-fb .filterbar-controls .input { flex: 1 1 calc(50% - 5px) !important; width: auto !important; max-width: none !important; min-height: 40px; }
+  .at-medals-fb .filterbar-controls .select[aria-label="Championship"] { flex: 1 1 100% !important; }
   .at-medals-fb .filterbar-controls .seg { flex: 1 1 100%; }
   .at-medals-fb .seg-opt { min-height: 40px; }
 }

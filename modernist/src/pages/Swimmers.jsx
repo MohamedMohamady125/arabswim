@@ -344,9 +344,17 @@ export default function Swimmers() {
 
   return (
     <div ref={topRef} className="ap-list">
-      <PageHead title="Swimmers" />
+      <PageHead
+        title="Swimmers"
+        actions={isAdmin && (
+          <button type="button" className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setShowMerge(true)}>
+            <GitMerge size={14} /> Merge duplicates
+          </button>
+        )}
+      />
 
       {/* Common Region: every way to narrow the list sits in one bar with the count */}
+      <div className="fb-sticky">
       <FilterBar count={failed ? null : count} noun={count === 1 ? 'swimmer' : 'swimmers'} active={active} onClear={clearAll}>
         <input
           className="input"
@@ -382,12 +390,8 @@ export default function Swimmers() {
           value={sex}
           onChange={(v) => setParams({ sex: v })}
         />
-        {isAdmin && (
-          <button type="button" className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setShowMerge(true)}>
-            <GitMerge size={14} /> Merge duplicates
-          </button>
-        )}
       </FilterBar>
+      </div>
 
       {/* Chunking: thousands of names are reachable by first letter instead of 150 pages */}
       <nav className="swimmers-az" aria-label="Jump to first letter of the name">

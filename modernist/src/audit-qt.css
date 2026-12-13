@@ -118,9 +118,11 @@
   .qt-body { padding: 16px 16px 32px; }
 
   .qt-picker .select { max-width: none; }
-  .qt-pick { display: flex; flex-direction: column; }
-  .qt-pick-opt { padding: 10px 12px; }
-  .qt-pick-opt + .qt-pick-opt { border-left: 0; border-top: 1px solid var(--color-divider); }
+  /* one swipeable row instead of stacked full-width rows — same pattern as
+     the records scope strip */
+  .qt-pick { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .qt-pick::-webkit-scrollbar { display: none; }
+  .qt-pick-opt { padding: 10px 12px; flex: none; white-space: nowrap; }
 
   .qt-band { padding: 14px 14px 16px; }
   .qt-band-name { font-size: 18px; margin-bottom: 12px; }

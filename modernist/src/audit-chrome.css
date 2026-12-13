@@ -184,3 +184,38 @@ a.pt-logo:hover, a.pt-logo:focus-visible { opacity: 1; transform: translateY(-2p
   .pt-logo img { max-width: 140px; }
 }
 @media (prefers-reduced-motion: reduce) { .pt-logo { transition: none; } }
+
+/* ══ Compact desktop navbar — one 44px row of section dropdowns ═══════════
+   Replaces the always-open mega nav (~90px + group titles). Hover or
+   keyboard focus opens a panel; the current section's trigger is underlined.
+   Fitts's Law: 44px triggers, 38px panel rows. */
+.content-navbar { display: flex; align-items: stretch; gap: 2px; padding: 0 24px; background: var(--color-bg); }
+.navbar-item { position: relative; display: flex; }
+.navbar-btn {
+  display: inline-flex; align-items: center; gap: 5px; border: 0; background: none;
+  cursor: pointer; padding: 0 13px; min-height: 44px;
+  font: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: 0.015em;
+  color: var(--color-accent-800);
+}
+.navbar-btn svg { opacity: 0.55; transition: transform 120ms ease; }
+.navbar-item:hover .navbar-btn svg, .navbar-item:focus-within .navbar-btn svg { transform: rotate(180deg); }
+.navbar-item.is-active .navbar-btn { box-shadow: inset 0 -3px 0 var(--color-accent); }
+.navbar-item:hover .navbar-btn, .navbar-item:focus-within .navbar-btn { background: var(--color-accent-100); }
+.navbar-panel {
+  display: none; position: absolute; top: 100%; left: 0; z-index: 60;
+  min-width: 224px; padding: 6px; background: var(--color-bg);
+  border: 1px solid var(--color-divider); border-top: 2px solid var(--color-accent);
+  box-shadow: 0 14px 28px -10px rgba(4, 13, 28, 0.25), 0 3px 8px rgba(4, 13, 28, 0.12);
+}
+.navbar-item:hover .navbar-panel, .navbar-item:focus-within .navbar-panel { display: block; }
+.navbar-panel a {
+  text-decoration: none;
+  display: flex; align-items: center; min-height: 38px; padding: 0 12px;
+  font-size: 13.5px; font-weight: 600; color: var(--color-text); white-space: nowrap;
+}
+.navbar-panel a:hover { background: var(--color-accent-100); text-decoration: none; }
+.navbar-panel a.active { color: var(--color-accent-800); box-shadow: inset 3px 0 0 var(--color-accent); background: var(--color-accent-100); }
+
+/* records filters: one wrapping row (was label-above groups on two rows) */
+.recfilters-inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.recfilters-inline .select { height: 36px; width: auto; }

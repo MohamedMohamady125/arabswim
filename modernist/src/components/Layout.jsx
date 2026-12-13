@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { Menu, Search, X } from 'lucide-react'
+import { ChevronDown, Menu, Search, X } from 'lucide-react'
 
 import { IconInstagram, IconFacebook, IconYoutube, IconTiktok, IconX } from './SocialIcons'
 import { useAuth } from '../context/AuthContext'
@@ -285,21 +285,29 @@ function Header() {
         </button>
       </div>
 
-      {/* nav areas (desktop), always open. Proximity: each group is one of
-          five equal columns, the same grid as the footer; its links run in
-          rows across the column, so the block is two or three lines tall
-          instead of a seven-line list pushing every page down */}
-      <nav aria-label="Sections" className="hide-mobile rule-b content-nav" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
-        {nav.map((group) => (
-          <div key={group.label} className="asw-navcol content-nav-group">
-            <div className="kicker">{group.label}</div>
-            <div className="content-nav-links">
-              {group.links.map(([label, to]) => (
-                <NavLink key={to} to={to} className={navClass(to, location.pathname)}>{label}</NavLink>
-              ))}
+      {/* desktop nav: one 44px bar, each section a dropdown (Jakob's Law —
+          the single-row menu every sports-data site uses; saves ~90px of
+          chrome on every page so data starts above the fold) */}
+      <nav aria-label="Sections" className="hide-mobile rule-b content-navbar">
+        {nav.map((group) => {
+          const groupActive = group.links.some(([, to]) =>
+            location.pathname === to || (to !== '/' && location.pathname.startsWith(`${to}/`))
+            || (to === '/teams' && location.pathname.startsWith('/teams'))
+            || (to === '/championships' && location.pathname.startsWith('/meets')))
+          return (
+            <div key={group.label} className={`navbar-item${groupActive ? ' is-active' : ''}`}>
+              <button type="button" className="navbar-btn" aria-haspopup="true">
+                {group.label}
+                <ChevronDown size={13} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+              <div className="navbar-panel">
+                {group.links.map(([label, to]) => (
+                  <NavLink key={to} to={to} className={navClass(to, location.pathname)}>{label}</NavLink>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </nav>
 
       {/* mobile drawer */}

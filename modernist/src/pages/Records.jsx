@@ -325,54 +325,37 @@ export default function Records() {
         {/* Proximity + Common Region: each filter is a labelled group; the record
             book (it decides everything else) has its own full row, the narrowing
             filters share the row under it. Same places on phone and laptop. */}
-        <div className="recfilters">
-          <div className="recfilters-group recfilters-book">
-            <span className="recfilters-label">Record book</span>
-            <Seg options={SCOPE_OPTIONS} value={scope} onChange={setScope} />
-          </div>
-          <div className="recfilters-row">
-            <div className="recfilters-group">
-              <span className="recfilters-label">Gender</span>
-              <Seg
-                options={[{ value: 'M', label: 'Men' }, { value: 'F', label: 'Women' }]}
-                value={gender}
-                onChange={setGender}
-              />
-            </div>
-            <div className="recfilters-group">
-              <span className="recfilters-label">Pool</span>
-              <Seg
-                options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]}
-                value={pool}
-                onChange={setPool}
-              />
-            </div>
-            {isComputed && (
-              <label className="recfilters-group">
-                <span className="recfilters-label">Age</span>
-                <select className="select" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
-                  {AGE_GROUPS.map((g) => <option key={g} value={g}>{g === 'OPEN' ? 'All ages' : g}</option>)}
-                </select>
-              </label>
-            )}
-            {isComputed && (
-              <label className="recfilters-group">
-                <span className="recfilters-label">Year</span>
-                <select className="select" value={year} onChange={(e) => setYear(e.target.value)}>
-                  {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </label>
-            )}
-            {needsCountry && (
-              <label className="recfilters-group recfilters-country">
-                <span className="recfilters-label">Country</span>
-                <select className="select" value={country} onChange={(e) => setCountry(e.target.value)}>
-                  <option value="">Select country…</option>
-                  {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-            )}
-          </div>
+        {/* one compact row: record book first (it decides everything else),
+            then the narrowing controls — labels live on the controls
+            themselves, so the whole bar is a single 44px line on laptop */}
+        <div className="recfilters recfilters-inline">
+          <Seg options={SCOPE_OPTIONS} value={scope} onChange={setScope} />
+          <Seg
+            options={[{ value: 'M', label: 'Men' }, { value: 'F', label: 'Women' }]}
+            value={gender}
+            onChange={setGender}
+          />
+          <Seg
+            options={[{ value: 'LCM', label: poolLabel('LCM') }, { value: 'SCM', label: poolLabel('SCM') }]}
+            value={pool}
+            onChange={setPool}
+          />
+          {isComputed && (
+            <select className="select" aria-label="Age group" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
+              {AGE_GROUPS.map((g) => <option key={g} value={g}>{g === 'OPEN' ? 'All ages' : g}</option>)}
+            </select>
+          )}
+          {isComputed && (
+            <select className="select" aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          )}
+          {needsCountry && (
+            <select className="select" aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)}>
+              <option value="">Select country…</option>
+              {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          )}
         </div>
       </FilterBar>
       </div>

@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MapPin, Briefcase, Award, Mail, Phone, AtSign, ExternalLink, FileText, ChevronDown } from 'lucide-react'
+import { Award, Mail, Phone, AtSign, ExternalLink, FileText } from 'lucide-react'
 import { getCoaches, createCoach, updateCoach, deleteCoach } from '../api/coaches'
 import { getCountries } from '../api/core'
-import Flag from '../components/Flag'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHead, Empty, Modal, FilterBar, Skeleton } from '../components/ui'
 import { CropUpload } from '../components/ImageCropper'
 import { useAuth } from '../context/AuthContext'
-import { mediaUrl, nameInitials } from '../utils'
-import Pic from '../components/Pic'
+import { mediaUrl } from '../utils'
+import PersonCard from '../components/PersonCard'
 
 const LEVEL_LABELS = {
   HEAD: 'Head Coach',
@@ -19,10 +18,7 @@ const LEVEL_LABELS = {
   PRIVATE: 'Private Coach',
 }
 
-const initials = (name) => nameInitials(name)
-
 const splitLines = (v) => (v ? String(v).split('\n').map((s) => s.trim()).filter(Boolean) : [])
-const splitComma = (v) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : [])
 
 function Fld({ label, children }) {
   return (
@@ -297,88 +293,18 @@ export default function Coaches() {
         <div className="pad ap-people">
           {rows.map((c) => {
             const isExpanded = expandedId === c.id
-            const specializations = splitComma(c.specializations)
             const certifications = splitLines(c.certifications)
             const achievements = splitLines(c.achievements)
             return (
-              <div key={c.id} className={`ap-person${isExpanded ? ' open' : ''}`} style={{ border: '1px solid var(--color-divider)', opacity: c.is_active === false ? 0.6 : 1 }}>
-                {/* main row */}
-                <div
-                  className="row-link"
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={isExpanded}
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: 16, cursor: 'pointer' }}
-                  onClick={() => setExpandedId(isExpanded ? null : c.id)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedId(isExpanded ? null : c.id) }
-                  }}
-                >
-                  {/* no photo, or one that fails to load: the initials tile, never an empty outlined square */}
-                  <div className="grayscale ap-initials" style={{ width: 64, height: 64, flex: 'none', fontSize: 18 }}>
-                    <Pic kind="person" w={160} src={c.photo} fallback={<span aria-hidden="true">{initials(c.name)}</span>} />
-                  </div>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 700, fontSize: 16 }}>{c.name}</span>
-                      {c.level && <span className="tag tag-accent">{LEVEL_LABELS[c.level] || c.level}</span>}
-                      {c.is_available && <span className="tag tag-accent">Open to offers</span>}
-                      {c.is_active === false && <span className="tag tag-accent">Inactive</span>}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 6, fontSize: 13, color: 'var(--color-neutral-700)', flexWrap: 'wrap' }}>
-                      {c.nationality_detail && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          <Flag code={c.nationality_detail.code} name={c.nationality_detail.name} />
-                          {c.nationality_detail.name}
-                        </span>
-                      )}
-                      {c.city && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={13} /> {c.city}</span>
-                      )}
-                      {c.current_club && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Briefcase size={13} /> {c.current_club}</span>
-                      )}
-                      {c.years_experience && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Award size={13} /> <span className="asw-num">{c.years_experience}</span> yrs experience</span>
-                      )}
-                    </div>
-
-                    {specializations.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                        {specializations.map((s, i) => (
-                          <span key={i} className="tag tag-accent">{s}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 'none', alignSelf: 'center' }}>
-                    {isAdmin && (
-                      <button className="btn btn-secondary" style={{ fontSize: 11 }}
-                        onClick={(e) => { e.stopPropagation(); setModal({ coach: c }) }}>Edit</button>
-                    )}
-                    {c.cv_file && (
-                      <a
-                        href={mediaUrl(c.cv_file)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="btn btn-secondary"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                      >
-                        <FileText size={13} /> CV
-                      </a>
-                    )}
-                    <ChevronDown size={16} aria-hidden="true" style={{ transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
-                  </div>
-                </div>
-
-                {/* expanded detail */}
+              <PersonCard key={c.id} person={c}
+                roleLabel={c.level ? (LEVEL_LABELS[c.level] || c.level) : ''}
+                orgLabel={c.current_club}
+                expanded={isExpanded}
+                onToggle={() => setExpandedId(isExpanded ? null : c.id)}
+                canEdit={isAdmin}
+                onEdit={() => setModal({ coach: c })}>
                 {isExpanded && (
-                  <div className="rule-t" style={{ padding: 16, borderTopWidth: 1 }}>
+                  <div className="pcard-detail">
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
                       {/* Bio + achievements */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -450,7 +376,7 @@ export default function Coaches() {
                     </div>
                   </div>
                 )}
-              </div>
+              </PersonCard>
             )
           })}
         </div>

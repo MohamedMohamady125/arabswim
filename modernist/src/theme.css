@@ -498,6 +498,11 @@ figure { margin: 0; }
   /* shuffled highlight boxes: full-width stacked cards on phone — aligned,
      big photo panel, big numbers */
   .m-hl4 { grid-template-columns: 1fr !important; gap: 14px !important; }
+  /* record highlight cards: the photo/icon column was eating a quarter of the
+     card width — slim it and the paddings so the swimmer + value lead */
+  .m-hl4-photo { width: 72px !important; font-size: 30px !important; }
+  .m-hl4-info { padding: 10px 12px !important; }
+  .m-hl4-big { font-size: 26px !important; }
   .m-hl4 .m-hl4-label { font-size: 16px !important; letter-spacing: 0.08em !important; white-space: nowrap; }
   .m-hl4 .m-hl4-va { display: none !important; }
   /* headers wrap to different line counts — pin their height so every card's
@@ -713,6 +718,14 @@ figure { margin: 0; }
 @media (max-width: 900px) {
   .qs-cards-8 { grid-template-columns: repeat(2, 1fr); }
   .qs-boxes { grid-template-columns: repeat(2, 1fr); }
+  /* half-width boxes: slim the icon column and type so labels and values
+     like "1,106" or "PERSONAL BESTS" never clip at the rounded edge */
+  .qs-box { padding: 12px 10px; border-radius: 12px; }
+  .qs-box-ic { width: 30px; }
+  .qs-box-ic svg { width: 20px; height: 20px; }
+  .qs-box-body { padding-left: 10px; gap: 3px; }
+  .qs-box-label { font-size: 10px; letter-spacing: 0.06em; }
+  .qs-box-val { font-size: 24px; }
   .qs-cols-3, .qs-main-2, .qs-perf-2, .qs-rec-charts { grid-template-columns: 1fr; }
   .qs-perf-6 { grid-template-columns: repeat(2, 1fr); }
   .qs-rec-counters { grid-template-columns: repeat(3, 1fr); }

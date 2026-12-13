@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/pages/SwimmerProfile.jsx"
+        ],
+        "createdAt": "2026-10-27T00:12:50.292Z",
+        "reason": "model triage: borderLeft on PI ladder rows encodes tier state (gold=current, accent=reached, divider=unreached) — functional indicator, not decorative accent"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/pages/TeamDetail.jsx"
+        ],
+        "createdAt": "2026-10-27T00:12:50.314Z",
+        "reason": "model triage: L466 trend color border encodes improving/declining data via asw-fast/asw-slow tokens; L1369 is a CSS-triangle play icon, not a border; L1554 gold border is domain gold=trophy per brand-colors rule"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/theme.css"
+        ],
+        "createdAt": "2026-10-29T22:56:25.251Z",
+        "reason": "model triage: .card's 3px navy top bar on white cards is the established, user-approved site-wide brand idiom (--color-box-top token exists for it); predates this session — only the token value changed today"
+      }
+    ]
+  }
+}

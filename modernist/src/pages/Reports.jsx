@@ -300,13 +300,13 @@ function PosterCell({ row, col }) {
         {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0 }}>
           {first && <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{first}</span>}
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{last || first}</span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, overflowWrap: 'anywhere' }}>{last || first}</span>
         </span>
       </span>
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
     return <span className="asw-num" style={{ fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
@@ -314,13 +314,38 @@ function PosterCell({ row, col }) {
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
   }
-  // meets and other text: condensed caps like the template's MEET column
-  return <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em', color: 'rgba(255,255,255,0.92)', lineHeight: 1.25 }}>{cellValue(row, col)}</span>
+  // meets and other text: condensed caps like the template's MEET column,
+  // clamped to two lines so every bar keeps the template's height
+  return (
+    <span style={{
+      fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em',
+      color: 'rgba(255,255,255,0.92)', lineHeight: 1.25,
+      display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
+    }}>{cellValue(row, col)}</span>
+  )
 }
 
-function AnswerPoster({ report, rows, columns, meta, filterSummary, values, events, sectionId }) {
+// The deck's poster shows RK · SWIMMER · TIME · MEET · COUNTRY · DATE.
+// Reports can return more (FINA, age, splits…) — those stay in the Table
+// view; the poster keeps the template's columns so it never overflows
+// the 540px canvas.
+function posterColumns(columns) {
+  const by = (pred) => columns.find(pred)
+  const sw = by((c) => c.key === 'swimmer' || c.type === 'swimmer')
+  const time = by((c) => c.align === 'time')
+  const meet = by((c) => c.key === 'meet' || /meet|championship/i.test(c.label))
+  const country = by((c) => c.type === 'country')
+  const date = by((c) => c.key === 'date' || /date|set on/i.test(c.label))
+  const picked = [sw, time, meet, country, date].filter(Boolean)
+  return picked.length >= 3 ? picked : columns.slice(0, 6)
+}
+
+const POSTER_COL_WIDTH = { swimmer: null, time: 60, meet: 130, country: 62, date: 72 }
+
+function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, sectionId }) {
   const canvasRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
+  const columns = useMemo(() => posterColumns(allColumns), [allColumns])
   const asOf = formatDate(meta.updated || new Date().toISOString().slice(0, 10))
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
@@ -387,14 +412,25 @@ function AnswerPoster({ report, rows, columns, meta, filterSummary, values, even
               {report.title} · {filterSummary}
             </div>
           )}
-          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 14 }}>
+          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 14 }}>
+            <colgroup>
+              <col style={{ width: 32 }} />
+              {columns.map((c) => {
+                const w = c.key === 'swimmer' || c.type === 'swimmer' ? null
+                  : c.align === 'time' ? POSTER_COL_WIDTH.time
+                  : c.type === 'country' ? POSTER_COL_WIDTH.country
+                  : /date|set on/i.test(c.label) ? POSTER_COL_WIDTH.date
+                  : POSTER_COL_WIDTH.meet
+                return <col key={c.key} style={w ? { width: w } : undefined} />
+              })}
+            </colgroup>
             <thead>
               <tr>
                 {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i, arr) => (
                   <th key={i} style={{
-                    background: POSTER_NAVY, color: '#fff', fontSize: 11, letterSpacing: '0.08em',
+                    background: POSTER_NAVY, color: '#fff', fontSize: 10, letterSpacing: '0.05em',
                     fontFamily: 'var(--font-heading)', fontWeight: 800,
-                    padding: '9px 8px', whiteSpace: 'nowrap', boxShadow: POSTER_BAR_SHADOW,
+                    padding: '9px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
                     borderRadius: i === 0 ? '9px 0 0 9px' : i === arr.length - 1 ? '0 9px 9px 0' : 0,
                   }}>{h}</th>
                 ))}
@@ -403,10 +439,12 @@ function AnswerPoster({ report, rows, columns, meta, filterSummary, values, even
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className="asw-num" style={{ ...posterCell(), fontSize: 20, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px', width: 36 }}>{i + 1}</td>
+                  <td className="asw-num" style={{ ...posterCell(), fontSize: 20, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px' }}>{i + 1}</td>
                   {columns.map((c, j) => (
                     <td key={c.key} style={{
                       ...posterCell(),
+                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden' } : {}),
+                      ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
                       ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
                     }}>
                       <PosterCell row={r} col={c} />
@@ -434,7 +472,7 @@ function posterCell() {
   return {
     background: POSTER_NAVY,
     color: 'rgba(255,255,255,0.92)',
-    padding: '10px 8px', whiteSpace: 'nowrap',
+    padding: '8px 6px', whiteSpace: 'nowrap',
     boxShadow: POSTER_BAR_SHADOW,
     textAlign: 'center', verticalAlign: 'middle',
   }

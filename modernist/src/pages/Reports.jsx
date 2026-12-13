@@ -296,9 +296,9 @@ function PosterCell({ row, col }) {
   if (col.key === 'swimmer' || col.type === 'swimmer') {
     const [first, last] = splitName(row.swimmer || cellValue(row, col))
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
         {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
-        <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0 }}>
+        <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0, flex: '1 1 0' }}>
           {first && <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{first}</span>}
           <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, overflowWrap: 'anywhere' }}>{last || first}</span>
         </span>
@@ -443,7 +443,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
                   {columns.map((c, j) => (
                     <td key={c.key} style={{
                       ...posterCell(),
-                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden' } : {}),
+                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden', whiteSpace: 'normal' } : {}),
                       ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
                       ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
                     }}>

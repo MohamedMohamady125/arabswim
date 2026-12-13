@@ -340,7 +340,7 @@ function posterColumns(columns) {
   return picked.length >= 3 ? picked : columns.slice(0, 6)
 }
 
-const POSTER_COL_WIDTH = { swimmer: null, time: 60, meet: 130, country: 62, date: 72 }
+const POSTER_COL_WIDTH = { swimmer: null, time: 60, meet: 130, country: 62, date: 72, num: 46, text: 78 }
 
 function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, sectionId }) {
   const canvasRef = useRef(null)
@@ -418,9 +418,11 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
               {columns.map((c) => {
                 const w = c.key === 'swimmer' || c.type === 'swimmer' ? null
                   : c.align === 'time' ? POSTER_COL_WIDTH.time
+                  : c.align === 'num' ? POSTER_COL_WIDTH.num
                   : c.type === 'country' ? POSTER_COL_WIDTH.country
                   : /date|set on/i.test(c.label) ? POSTER_COL_WIDTH.date
-                  : POSTER_COL_WIDTH.meet
+                  : /meet|championship/i.test(c.label) ? POSTER_COL_WIDTH.meet
+                  : POSTER_COL_WIDTH.text
                 return <col key={c.key} style={w ? { width: w } : undefined} />
               })}
             </colgroup>

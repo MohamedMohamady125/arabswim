@@ -266,73 +266,177 @@ function AnswerTable({ columns, rows }) {
   )
 }
 
-/* Dark shareable poster (deck pages 3-5): ARABSWIM masthead, AS OF date,
-   navy pill rows. Screenshot-ready for the IG page. */
-function AnswerPoster({ report, rows, columns, meta, filterSummary }) {
-  const asOf = meta.updated ? formatDate(meta.updated) : ''
+/* Shareable poster — the boss's exact IG template (ARABSWIM_Reports deck,
+   pages 3-5): light canvas, — ARABSWIM — wordmark, huge Anton headline,
+   bold subtitle + course pill, "AS OF <DATE>", context line, then one navy
+   gradient pill bar per row. Fixed 540px canvas exported at 2x = 1080px,
+   Instagram-ready via the Download PNG button. */
+
+const POSTER_NAVY = 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)'
+const POSTER_BAR_SHADOW = '0 3px 6px rgba(4,13,28,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.4)'
+
+// Big headline word per section, like the deck ("ARABSWIM RANKING")
+const POSTER_HEADWORD = {
+  ranking: 'RANKING', records: 'RECORDS', medals: 'MEDALS',
+  participation: 'PARTICIPATION', age: 'AGE', performance: 'PERFORMANCE',
+  swimmers: 'SWIMMERS', most: 'MOST', last: 'LATEST', first: 'FIRSTS',
+}
+
+// "Youssef RAMADAN" -> ["Youssef", "RAMADAN"] (surname = trailing caps words)
+function splitName(full) {
+  const words = String(full || '').trim().split(/\s+/)
+  let i = words.length
+  while (i > 1 && words[i - 1] === words[i - 1].toUpperCase() && /[A-Z]/.test(words[i - 1])) i--
+  if (i === words.length || i === 0) return [words.slice(0, -1).join(' '), words[words.length - 1] || '']
+  return [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+}
+
+function PosterCell({ row, col }) {
+  // swimmer: flag + first name small over SURNAME bold, like the template
+  if (col.key === 'swimmer' || col.type === 'swimmer') {
+    const [first, last] = splitName(row.swimmer || cellValue(row, col))
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
+        <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0 }}>
+          {first && <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{first}</span>}
+          <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{last || first}</span>
+        </span>
+      </span>
+    )
+  }
+  if (col.type === 'country') {
+    return <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' }}>{row.country || '—'}</span>
+  }
+  if (col.align === 'time') {
+    return <span className="asw-num" style={{ fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
+  }
+  if (col.align === 'num') {
+    return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
+  }
+  // meets and other text: condensed caps like the template's MEET column
+  return <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em', color: 'rgba(255,255,255,0.92)', lineHeight: 1.25 }}>{cellValue(row, col)}</span>
+}
+
+function AnswerPoster({ report, rows, columns, meta, filterSummary, values, events, sectionId }) {
+  const canvasRef = useRef(null)
+  const [downloading, setDownloading] = useState(false)
+  const asOf = formatDate(meta.updated || new Date().toISOString().slice(0, 10))
+
+  // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
+  const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
+  const eventName = events?.find((e) => String(e.id) === String(values?.event))?.name || ''
+  const course = values?.course || values?.pool || ''
+  const subtitle = [gender, eventName.toUpperCase()].filter(Boolean).join(' ')
+
+  const download = async () => {
+    if (!canvasRef.current || downloading) return
+    setDownloading(true)
+    try {
+      const { toPng } = await import('html-to-image')
+      const dataUrl = await toPng(canvasRef.current, { pixelRatio: 2, cacheBust: true })
+      const a = document.createElement('a')
+      a.href = dataUrl
+      a.download = `arabswim-${report.id}-${new Date().toISOString().slice(0, 10)}.png`
+      a.click()
+    } catch {
+      notifyPosterError()
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
-    <div style={{
-      background: 'linear-gradient(180deg, var(--color-accent-100) 0%, var(--color-accent-200) 100%)',
-      padding: '28px 18px 18px', textAlign: 'center',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'var(--color-accent-800)', fontWeight: 800, letterSpacing: '0.3em', fontSize: 13 }}>
-        <span style={{ width: 54, height: 2, background: 'var(--color-accent-800)' }} />
-        ARABSWIM
-        <span style={{ width: 54, height: 2, background: 'var(--color-accent-800)' }} />
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 12px' }}>
+        <button type="button" className="btn btn-primary" onClick={download} disabled={downloading}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Download size={15} /> {downloading ? 'Preparing…' : 'Download PNG (1080px, ready for IG)'}
+        </button>
       </div>
-      <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 'clamp(26px, 6vw, 44px)', color: 'var(--color-accent-900)', textTransform: 'uppercase', lineHeight: 1.05, marginTop: 10 }}>
-        {report.title}
-      </div>
-      {filterSummary && (
-        <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-accent-800)', textTransform: 'uppercase', marginTop: 6 }}>{filterSummary}</div>
-      )}
-      {asOf && (
-        <div style={{ fontWeight: 800, letterSpacing: '0.18em', fontSize: 15, color: 'var(--color-accent-900)', margin: '10px 0 2px' }}>
-          AS OF {asOf.toUpperCase()}
-        </div>
-      )}
-      <div style={{ overflowX: 'auto', marginTop: 14 }}>
-        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 7px' }}>
-          <thead>
-            <tr>
-              {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i) => (
-                <th key={i} style={{
-                  background: 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)',
-                  color: '#fff', fontSize: 12, letterSpacing: '0.08em', padding: '10px 10px',
-                  borderRadius: 0, whiteSpace: 'nowrap',
-                }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td className="asw-num" style={posterCell(true)}>{i + 1}</td>
-                {columns.map((c) => (
-                  <td key={c.key} style={{ ...posterCell(), ...(c.align ? { textAlign: 'right' } : {}) }}>
-                    <Cell row={r} col={c} dark />
-                  </td>
+      <div style={{ display: 'flex', justifyContent: 'center', overflowX: 'auto' }}>
+        {/* fixed 540px canvas: the exported file is identical on phone and laptop */}
+        <div ref={canvasRef} style={{
+          width: 540, minWidth: 540, boxSizing: 'border-box',
+          background: 'linear-gradient(180deg, #f6fafd 0%, #e8f0f7 100%)',
+          padding: '30px 22px 20px', textAlign: 'center',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: '#0e2744', fontWeight: 800, letterSpacing: '0.34em', fontSize: 13, fontFamily: 'var(--font-heading)' }}>
+            <span style={{ width: 56, height: 2, background: '#0e2744' }} />
+            ARABSWIM
+            <span style={{ width: 56, height: 2, background: '#0e2744' }} />
+          </div>
+          <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: 52, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1, marginTop: 12, letterSpacing: '0.01em' }}>
+            ARABSWIM {POSTER_HEADWORD[sectionId] || 'REPORT'}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+            <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: subtitle ? 26 : 20, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.1 }}>
+              {subtitle || report.title.toUpperCase()}
+            </span>
+            {course && (
+              <span className="asw-num" style={{ background: POSTER_NAVY, color: '#fff', fontWeight: 800, fontSize: 13, padding: '3px 12px', borderRadius: 999, boxShadow: POSTER_BAR_SHADOW }}>
+                {course}
+              </span>
+            )}
+          </div>
+          <div style={{ fontWeight: 800, letterSpacing: '0.22em', fontSize: 16, color: '#0e2744', margin: '12px 0 0', fontFamily: 'var(--font-heading)' }}>
+            AS OF {asOf.toUpperCase()}
+          </div>
+          {filterSummary && (
+            <div style={{ fontWeight: 700, fontSize: 12.5, color: '#14365c', marginTop: 6 }}>
+              {report.title} · {filterSummary}
+            </div>
+          )}
+          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 14 }}>
+            <thead>
+              <tr>
+                {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i, arr) => (
+                  <th key={i} style={{
+                    background: POSTER_NAVY, color: '#fff', fontSize: 11, letterSpacing: '0.08em',
+                    fontFamily: 'var(--font-heading)', fontWeight: 800,
+                    padding: '9px 8px', whiteSpace: 'nowrap', boxShadow: POSTER_BAR_SHADOW,
+                    borderRadius: i === 0 ? '9px 0 0 9px' : i === arr.length - 1 ? '0 9px 9px 0' : 0,
+                  }}>{h}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--color-neutral-700)', marginTop: 10 }}>
-        The flag shows the country represented. Country is the meet host.
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td className="asw-num" style={{ ...posterCell(), fontSize: 20, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px', width: 36 }}>{i + 1}</td>
+                  {columns.map((c, j) => (
+                    <td key={c.key} style={{
+                      ...posterCell(),
+                      ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
+                    }}>
+                      <PosterCell row={r} col={c} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div style={{ fontSize: 10, color: '#4c6075', marginTop: 10 }}>
+            The flag shows the country represented. Country is the meet host.
+          </div>
+        </div>
       </div>
     </div>
   )
 }
 
-function posterCell(rank = false) {
+function notifyPosterError() {
+  // import kept local so html-to-image stays out of the main bundle
+  try { window.alert('Could not build the image. Try again.') } catch { /* no-op */ }
+}
+
+function posterCell() {
   return {
-    background: 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)',
-    color: rank ? '#fff' : 'rgba(255,255,255,0.92)',
-    fontWeight: rank ? 800 : 600, fontSize: rank ? 18 : 13.5,
-    padding: '11px 10px', whiteSpace: 'nowrap',
-    borderTop: '1px solid rgba(255,255,255,0.12)',
-    borderBottom: '3px solid rgba(0,0,0,0.45)',
+    background: POSTER_NAVY,
+    color: 'rgba(255,255,255,0.92)',
+    padding: '10px 8px', whiteSpace: 'nowrap',
+    boxShadow: POSTER_BAR_SHADOW,
+    textAlign: 'center', verticalAlign: 'middle',
   }
 }
 
@@ -548,7 +652,8 @@ export default function Reports() {
             <Empty label="No results for these filters" hint="Loosen a filter and run it again." />
           ) : view === 'poster' ? (
             <AnswerPoster report={report} rows={result.rows} columns={result.columns}
-              meta={result.meta} filterSummary={filterSummary} />
+              meta={result.meta} filterSummary={filterSummary}
+              values={values} events={events} sectionId={section?.id} />
           ) : (
             <AnswerTable columns={result.columns} rows={result.rows} />
           )}

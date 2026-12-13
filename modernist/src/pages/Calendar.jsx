@@ -772,13 +772,10 @@ export default function Calendar() {
 
   return (
     <div>
-      <PageHead title="Calendar" sub="Meets, birthdays and other dates across Arab swimming">
-        {isAdmin && (
-          <div className="cal-head-actions">
-            <button className="btn btn-primary" onClick={() => setShowAddEvent(true)}>Add event</button>
-          </div>
-        )}
-      </PageHead>
+      <PageHead title="Calendar" sub="Meets, birthdays and other dates across Arab swimming"
+        actions={isAdmin && (
+          <button className="btn btn-primary" onClick={() => setShowAddEvent(true)}>Add event</button>
+        )} />
 
       {notice && (
         <div role={notice.bad ? 'alert' : 'status'} className="rule-b cal-notice" style={{ color: notice.bad ? 'var(--asw-slow)' : 'var(--asw-fast)' }}>

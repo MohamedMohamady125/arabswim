@@ -489,19 +489,17 @@ export default function NewRecords() {
 
   return (
     <div>
-      <PageHead title="New Records" sub="National, Arab and GCC records broken at the most recent meets.">
-        {/* admin actions sit with the page title, away from the public filters (Common Region) */}
-        {isAdmin && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+      <PageHead title="New Records" sub="National, Arab and GCC records broken at the most recent meets."
+        actions={isAdmin && (
+          <>
             <button type="button" className="btn btn-primary" onClick={() => setAddOpen(true)}>
               + Add Record
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(true)}>
               ⬆ Import Excel
             </button>
-          </div>
-        )}
-      </PageHead>
+          </>
+        )} />
 
       {/* Hick's Law + Fitts's Law: three books, all visible, one tap each */}
       <FilterBar

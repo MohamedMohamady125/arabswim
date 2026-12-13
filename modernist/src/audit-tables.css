@@ -358,3 +358,8 @@ button.md-name:hover > span:first-child, a.md-name:hover > span:first-child { te
   .cal-row.row-link > div:nth-child(2), .cal-row.hair-b > div:nth-child(2), .cal-row > div:nth-child(2) { flex: 0 1 46% !important; }
   .cal-row > .micro:last-child, .cal-row > .btn:last-child { margin-left: auto; }
 }
+
+/* new-records grid: cards hug their content (align-items start) — a text-only
+   card no longer stretches to a photo neighbour's height leaving a void
+   between name and meet line (Prägnanz) */
+.record-cards { align-items: start; }

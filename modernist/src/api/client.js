@@ -16,6 +16,14 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// One refresh in flight at a time. A page load fires many requests at once;
+// when the access token has expired they all 401 together, and each used to
+// POST /auth/refresh/ with the SAME refresh token. The first call rotates and
+// blacklists that token, so every other call 401s, falls through, clears the
+// tokens and logs the user out — a guaranteed logout every access-token
+// expiry. All concurrent 401s must share one refresh request.
+let refreshing = null
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -24,7 +32,12 @@ api.interceptors.response.use(
       if (refreshToken && !error.config._retry) {
         error.config._retry = true
         try {
-          const res = await axios.post(`${API_BASE}/auth/refresh/`, { refresh: refreshToken })
+          if (!refreshing) {
+            refreshing = axios
+              .post(`${API_BASE}/auth/refresh/`, { refresh: refreshToken })
+              .finally(() => { refreshing = null })
+          }
+          const res = await refreshing
           // Backend rotates refresh tokens (ROTATE_REFRESH_TOKENS) and blacklists
           // the old one, so persist the new refresh token when one comes back —
           // otherwise the next refresh uses a blacklisted token and logs us out.

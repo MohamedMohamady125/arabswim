@@ -151,11 +151,8 @@
 /* ── Clean-up round ─────────────────────────────────────────────────── */
 /* active menu item: the underline marks it; one weight, so neighbours never shift */
 .asw-navcol a.active { font-weight: inherit; }
-/* a moving record row fades at both edges instead of cutting a card */
-.asw-ticker:has(.asw-ticker-track) {
-  -webkit-mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
-}
+/* no edge fade on the moving record row — the mask read as a white blur over
+   the navy cards (boss: remove the blurry white edges everywhere) */
 @media (max-width: 900px) {
   /* partner tiles start under their label (Common Region) */
   .asw-partners-row.static, .asw-partners-row.static .asw-partners-track, .asw-partners-row.static .asw-partners-half { justify-content: flex-start; }

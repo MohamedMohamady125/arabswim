@@ -2649,17 +2649,6 @@ export default function CountryProfile({ arabFed = false }) {
                   <div style={{ fontSize: 14, color: 'var(--color-accent-800)', fontWeight: 600, marginTop: 6 }}>{role}</div>
                 </div>
                 <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,  }}>
-                      <div style={{ width: 0, height: 0, borderTop: '6px solid transparent', borderBottom: '6px solid transparent', borderLeft: '10px solid #fff', marginLeft: 3 }} />
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 20 }}>
-                      {[7, 12, 5, 15, 9, 17, 6, 13, 8, 16, 5, 11, 14, 7, 18, 10, 5, 13, 7, 15, 9, 6, 12, 8].map((h, k) => (
-                        <span key={k} style={{ width: 2, height: h, background: 'var(--color-accent-800)', borderRadius: 0, display: 'inline-block' }} />
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--color-accent-800)', fontWeight: 600, marginTop: 8 }}>Listen to message</div>
                   {canManageFed && member && (
                     <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 }}>
                       <button type="button" className="btn btn-secondary" style={{ fontSize: 11 }} aria-label={`Edit ${member.name}`}
@@ -2689,26 +2678,12 @@ export default function CountryProfile({ arabFed = false }) {
             <h3 className="prof-h" style={{ margin: 0 }}>{text}</h3>
           </div>
         )
-        const waveHeights = [7, 12, 5, 15, 9, 17, 6, 13, 8, 16, 5, 11, 14, 7, 18, 10, 5, 13, 7, 15, 9, 6, 12, 8]
         const coachCard = ({ role, name, photo }, i) => (
           <div key={i} style={{ borderRadius: 0, textAlign: 'center', background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)', padding: '16px 16px 20px', display: 'flex', flexDirection: 'column', minHeight: 370 }}>
             <div style={{ width: '100%', aspectRatio: '1 / 1.05', borderRadius: 0, background: photo ? `url(${photo}) center/cover` : 'var(--color-neutral-200)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 64, color: 'var(--color-neutral-700)' }}>{photo ? '' : <User size={22} aria-hidden="true" />}</div>
             <div style={{ paddingTop: 16 }}>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>{name}</div>
               <div style={{ fontSize: 14, color: 'var(--color-accent-800)', fontWeight: 600, marginTop: 6 }}>{role}</div>
-            </div>
-            <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,  }}>
-                  <div style={{ width: 0, height: 0, borderTop: '6px solid transparent', borderBottom: '6px solid transparent', borderLeft: '10px solid #fff', marginLeft: 3 }} />
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 20 }}>
-                  {waveHeights.map((h, k) => (
-                    <span key={k} style={{ width: 2, height: h, background: 'var(--color-accent-800)', borderRadius: 0, display: 'inline-block' }} />
-                  ))}
-                </div>
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--color-accent-800)', fontWeight: 600, marginTop: 8 }}>Listen to message</div>
             </div>
           </div>
         )

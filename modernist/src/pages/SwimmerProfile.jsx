@@ -413,7 +413,7 @@ function EventList({ events, selected, onSelect, detail }) {
   const groups = [
     ['LCM', 'LCM', `Long course · ${poolLabel('LCM')}`, lcm],
     ['SCM', 'SCM', `Short course · ${poolLabel('SCM')}`, scm],
-    ['SPLIT', 'Split time', 'Relay Splits', relays],
+    ['SPLIT', 'Relay split', 'Relay Splits', relays],
     ...(ow.length ? [['OW', 'Open water', 'Open water', ow]] : []),
   ]
   const [course, setCourse] = useState(null)

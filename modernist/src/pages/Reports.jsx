@@ -275,13 +275,6 @@ function AnswerTable({ columns, rows }) {
 const POSTER_NAVY = 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)'
 const POSTER_BAR_SHADOW = '0 3px 6px rgba(4,13,28,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.4)'
 
-// Big headline word per section, like the deck ("ARABSWIM RANKING")
-const POSTER_HEADWORD = {
-  ranking: 'RANKING', records: 'RECORDS', medals: 'MEDALS',
-  participation: 'PARTICIPATION', age: 'AGE', performance: 'PERFORMANCE',
-  swimmers: 'SWIMMERS', most: 'MOST', last: 'LATEST', first: 'FIRSTS',
-}
-
 // "AS OF 31 OCTOBER 2026" — the template writes dates long and uppercase
 function posterLongDate(iso) {
   const d = new Date(String(iso).length === 10 ? `${iso}T00:00:00` : iso)
@@ -306,6 +299,47 @@ function fitPx(text, base, maxWidth, { weight = 800, family = 'Archivo, sans-ser
   _measureCtx.font = `${weight} ${base}px ${family}`
   const w = _measureCtx.measureText(String(text || '').toUpperCase()).width * 1.03
   return w <= maxWidth ? base : Math.max(min, Math.floor((base * maxWidth / w) * 2) / 2)
+}
+
+// The headline states WHAT the table shows, swimmingstats-style
+// ("MOST DECORATED SWIMMERS AT ARAB CHAMPIONSHIPS"), built from the
+// chosen filters; the admin can still overtype it.
+function posterHeadline({ report, values, rows, countries, classifications, championships }) {
+  const key = `${report.section}:${report.id}`
+  const country = countries?.find((c) => String(c.id) === String(values?.country))?.name?.toUpperCase()
+  const cls = classifications?.find((c) => String(c.id) === String(values?.classification))?.name?.toUpperCase()
+  const champ = championships?.find((c) => String(c.id) === String(values?.championship))?.name?.toUpperCase()
+  const barrier = values?.barrier ? String(values.barrier) : ''
+  const swimmer = rows?.[0]?.swimmer ? String(rows[0].swimmer).toUpperCase() : ''
+  const tail = country ? ` — ${country}` : ''
+  switch (key) {
+    case 'ranking:fastest_in_event':
+      return country
+        ? `FASTEST ${values?.dedupe === '1' ? 'SWIMMERS' : 'PERFORMANCES'}${tail}`
+        : `FASTEST ARAB ${values?.dedupe === '1' ? 'SWIMMERS' : 'PERFORMANCES'}`
+    case 'records:standing_on_date':
+      return country ? `STANDING RECORDS${tail}` : 'STANDING ARAB RECORDS'
+    case 'medals:most_decorated':
+      return `MOST DECORATED SWIMMERS${cls ? ` AT ${cls} CHAMPIONSHIPS` : tail}`
+    case 'medals:table_by_country':
+      return `MEDAL TABLE BY COUNTRY${cls ? ` — ${cls} CHAMPIONSHIPS` : ''}`
+    case 'participation:championship_recap':
+      return champ || 'CHAMPIONSHIP RECAP'
+    case 'age:youngest_oldest':
+      return country ? `YOUNGEST AND OLDEST COMPETITORS${tail}` : 'YOUNGEST AND OLDEST ARAB COMPETITORS'
+    case 'performance:season_best':
+      return swimmer ? `${swimmer} — SEASON BESTS` : 'SEASON-BEST PROGRESSION'
+    case 'swimmers:profile':
+      return swimmer || 'SWIMMER PROFILE'
+    case 'most:swims_under_barrier':
+      return `MOST SWIMS UNDER ${barrier || 'THE BARRIER'}`
+    case 'last:recent_under_barrier':
+      return `LATEST SWIM UNDER ${barrier || 'THE BARRIER'}`
+    case 'first:first_under_barrier':
+      return `FIRST SWIMMER UNDER ${barrier || 'THE BARRIER'}`
+    default:
+      return report.title.toUpperCase()
+  }
 }
 
 // "Youssef RAMADAN" -> ["Youssef", "RAMADAN"] (surname = trailing caps words)
@@ -381,7 +415,7 @@ function posterColWidth(c) {
     : POSTER_COL_WIDTH.text
 }
 
-function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, sectionId }) {
+function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, countries, classifications, championships }) {
   const canvasRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
@@ -400,8 +434,9 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
   const defaultAsOf = values?.date_to ? `AS OF ${posterLongDate(values.date_to)}`
     : values?.date_from ? `SINCE ${posterLongDate(values.date_from)}`
     : `AS OF ${posterLongDate(meta.updated || new Date().toISOString().slice(0, 10))}`
-  const [headline, setHeadline] = useState(`ARABSWIM ${POSTER_HEADWORD[sectionId] || 'REPORT'}`)
-  const [subtitle, setSubtitle] = useState([gender, eventName.toUpperCase()].filter(Boolean).join(' ') || report.title.toUpperCase())
+  const [headline, setHeadline] = useState(() => posterHeadline({ report, values, rows, countries, classifications, championships }))
+  // No gender/event filter → no subtitle: the headline already states the claim
+  const [subtitle, setSubtitle] = useState([gender, eventName.toUpperCase()].filter(Boolean).join(' '))
   const [asOfLine, setAsOfLine] = useState(defaultAsOf)
   const [contextLine, setContextLine] = useState(filterSummary || '')
 
@@ -457,9 +492,17 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
             ARABSWIM
             <span style={{ width: 56, height: 2, background: '#0e2744' }} />
           </div>
-          <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: fitPx(headline, 52, 492, { weight: 400, family: "Anton, sans-serif", min: 24 }), color: '#0b1526', textTransform: 'uppercase', lineHeight: 1, marginTop: 12, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
-            {headline}
-          </div>
+          {(() => {
+            // A long descriptive claim takes two bigger lines instead of one tiny one
+            const one = fitPx(headline, 52, 492, { weight: 400, family: "Anton, sans-serif", min: 24 })
+            const wraps = one < 34
+            const size = wraps ? fitPx(headline, 38, 935, { weight: 400, family: "Anton, sans-serif", min: 22 }) : one
+            return (
+              <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: size, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.04, marginTop: 12, letterSpacing: '0.01em', whiteSpace: wraps ? 'normal' : 'nowrap' }}>
+                {headline}
+              </div>
+            )
+          })()}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
             {subtitle.trim() && (
               <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: fitPx(subtitle, 26, course ? 420 : 492, { weight: 400, family: "Anton, sans-serif", min: 14 }), color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
@@ -761,7 +804,8 @@ export default function Reports() {
             <AnswerPoster key={`${report.section}:${report.id}:${runCount}`}
               report={report} rows={result.rows} columns={result.columns}
               meta={result.meta} filterSummary={filterSummary}
-              values={values} events={events} sectionId={section?.id} />
+              values={values} events={events}
+              countries={countries} classifications={classifications} championships={championships} />
           ) : (
             <AnswerTable columns={result.columns} rows={result.rows} />
           )}

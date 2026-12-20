@@ -10,7 +10,7 @@ import { getZones, getZone, deleteZone } from '../api/zones'
 import api from '../api/client'
 import { getAcademies } from '../api/academies'
 import { PageHead, SectHead, Loading, notify, Empty, Seg, Done } from '../components/ui'
-import { mediaUrl } from '../utils'
+import { mediaUrl, nameInitials } from '../utils'
 import { CropUpload, EditPhotoButton } from '../components/ImageCropper'
 import Pic from '../components/Pic'
 import InviteLinks from '../components/admin/InviteLinks'
@@ -410,7 +410,7 @@ function PhotoQueue({ onCount }) {
             <div onClick={() => toggle(r.id)} style={{ position: 'relative' }} role="button" tabIndex={0} className="row-link"
               aria-pressed={selected.has(r.id)} aria-label={`Select the photo for ${r.swimmer_name}`}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}>
-              <Pic kind="person" w={160} src={r.photo} alt={`New photo for ${r.swimmer_name}`} style={{ width: '100%', aspectRatio: '4/5' }} />
+              <Pic kind="person" w={160} src={r.photo} alt={`New photo for ${r.swimmer_name}`} style={{ width: '100%', aspectRatio: '4/5' }} fallback={<span className="ap-initials" aria-hidden="true" style={{ width: '100%', aspectRatio: '4/5', fontSize: 36 }}>{nameInitials(r.swimmer_name)}</span>} />
               {selected.has(r.id) && (
                 <div style={{ position: 'absolute', top: 6, left: 6, width: 20, height: 20, background: 'var(--color-accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800 }}>✓</div>
               )}

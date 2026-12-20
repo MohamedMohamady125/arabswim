@@ -206,7 +206,7 @@ function StarCard({ s, rank }) {
     <Link to={`/swimmers/${s.swimmer_id}`} className="sm-card">
       <span className="sm-rank asw-num">{rank}</span>
       <span className="sm-photo">
-        <Pic kind="person" w={160} src={s.photo} alt="" fallback={<span aria-hidden="true">{nameInitials(s.name)}</span>} />
+        <Pic kind="person" w={160} src={s.photo} alt="" fallback={<span className="ap-initials-fill" aria-hidden="true">{nameInitials(s.name)}</span>} />
       </span>
       <span className="sm-body">
         <span className="sm-name">{s.name}</span>

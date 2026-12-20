@@ -21,7 +21,7 @@ import SocialLinks, { SocialFields } from '../components/SocialLinks'
 import OwnerWelcome from '../components/OwnerWelcome'
 import { CropUpload } from '../components/ImageCropper'
 import TrainingCalendar from '../components/TrainingCalendar'
-import { nameTie, formatDate, formatNumber, formatPoints, formatTime, mediaUrl, poolLabel, recordEventLabel } from '../utils'
+import { nameTie, formatDate, formatNumber, formatPoints, formatTime, mediaUrl, poolLabel, recordEventLabel, nameInitials } from '../utils'
 import { mulberry32, pickHighlights } from '../utils/highlightShuffle'
 import { ClubLogo, SwimmerMedalsByMeet, DepthTab, RecordsTab } from '../components/team/TeamWidgets'
 import { PredictionTab, ProgressionTab } from '../components/team/TeamOutlook'
@@ -645,7 +645,7 @@ export function StatisticsTab({ team, times, medals, records, stats, ranking, me
   const recBody = (photo, name, id, subLabel, bigValue, dateStr) => (
     <div style={{ display: 'flex', alignItems: 'stretch', minHeight: 130 }}>
       <div style={{ width: 100, background: 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, color: 'rgba(255,255,255,0.35)', flexShrink: 0, overflow: 'hidden' }}>
-        {photo ? <Pic kind="person" w={160} src={photo} /> : <Waves size={22} aria-hidden="true" />}
+        {photo ? <Pic kind="person" w={160} src={photo} /> : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 32 }}>{nameInitials(name)}</span>}
       </div>
       <div style={{ padding: '12px 12px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--color-accent-800)', lineHeight: 1.2, marginBottom: 4 }}>
@@ -1505,11 +1505,15 @@ export default function TeamDetail() {
               {/* RIGHT: Highlight cards — random 4 from a pool of ~11 ideas,
                   reshuffled every visit, distinct swimmers within a set */}
               {(() => {
-                const hl = ({ photo, emoji = <Waves size={22} aria-hidden="true" />, title, big, sub, name, extra, icon, badgeEl }) => (
+                const hl = (c) => {
+                  const { photo, emoji = <Waves size={22} aria-hidden="true" />, title, big, sub, name, extra, icon, badgeEl } = c
+                  return (
                   <div style={{ ...hCard, alignItems: photo ? 'stretch' : 'flex-start' }}>
                     {photo
                       ? <div style={hPhoto}><Pic kind="person" w={160} src={photo} /></div>
-                      : <div style={hIcon} aria-hidden="true">{emoji}</div>}
+                      : ('photo' in c && typeof name === 'string' && name
+                        ? <div style={{ ...hPhoto, overflow: 'hidden' }} aria-hidden="true"><span className="ap-initials-fill" style={{ fontSize: 36 }}>{nameInitials(name)}</span></div>
+                        : <div style={hIcon} aria-hidden="true">{emoji}</div>)}
                     <div style={hBody}>
                       <div className="hl-title" style={hTitle}>{title}</div>
                       <div style={hBig}>{big}</div>
@@ -1520,7 +1524,8 @@ export default function TeamDetail() {
                     {icon === undefined ? barsIcon : icon}
                     {badgeEl}
                   </div>
-                )
+                  )
+                }
                 const fmtRec = (r) => (typeof r.time === 'number' ? formatTime(r.time) : r.time) || '—'
                 const decorated = [...medalists].sort((a, b) => b.total - a.total || nameTie(a, b))[0]
                 const goldKing = [...medalists].sort((a, b) => b.gold - a.gold || nameTie(a, b))[0]
@@ -1576,7 +1581,7 @@ export default function TeamDetail() {
                 {(topRecords.length >= 4 ? [...topRecords, ...topRecords] : topRecords).map((r, i) => (
                   <div key={i} style={{ width: 235, marginRight: 18, flexShrink: 0, borderRadius: 0, textAlign: 'center', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ padding: '22px 0 8px' }}>
-                      <div style={{ width: photoById[r.swimmer_id] ? 200 : 110, height: photoById[r.swimmer_id] ? 200 : 110, borderRadius: '50%', background: photoById[r.swimmer_id] ? 'var(--asw-portrait-bg)' : 'var(--color-accent-100)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
+                      <div style={{ width: photoById[r.swimmer_id] ? 200 : 110, height: photoById[r.swimmer_id] ? 200 : 110, borderRadius: '50%', background: photoById[r.swimmer_id] ? 'var(--asw-portrait-bg)' : 'var(--color-accent-800)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
                         {photoById[r.swimmer_id] ? <Pic kind="person" w={320} src={photoById[r.swimmer_id]} /> : <span className="ap-initials-fill" style={{ fontSize: 32 }}>{acronym(r.swimmer_name).slice(0, 2)}</span>}
                       </div>
                     </div>

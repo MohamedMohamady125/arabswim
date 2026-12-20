@@ -136,7 +136,7 @@ export default function AthleteMeetCard({ swimmer, meet, onClose }) {
             ) : (
               <span style={{
                 width: 62, height: 62, borderRadius: '50%', flex: 'none', display: 'flex', alignItems: 'center',
-                justifyContent: 'center', background: 'rgba(255,255,255,.14)', border: '2.5px solid rgba(255,255,255,.25)',
+                justifyContent: 'center', background: 'var(--color-accent-800)', color: '#fff', border: '2.5px solid rgba(255,255,255,.25)',
                 fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 20,
               }}>
                 {initials}

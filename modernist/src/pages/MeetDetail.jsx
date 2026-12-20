@@ -1419,7 +1419,7 @@ function FeaturedCards({ picks, sideBySide = false, stackOnPhone = false, hideRa
           <div className="grayscale" style={{ width: sideBySide ? 'clamp(64px, 20vw, 84px)' : 84, aspectRatio: '4 / 5' /* the portrait's own shape: shown whole, never cropped sideways */, alignSelf: 'center', flex: 'none', background: 'var(--color-accent-800)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 28, overflow: 'hidden' }}>
             {p.photo
               ? <Pic kind="person" w={160} src={p.photo} />
-              : (p.name || '?').charAt(0)}
+              : nameInitials(p.name)}
           </div>
           <div style={{ flex: 1, minWidth: 0, padding: '10px 12px 10px 0', display: 'flex', flexDirection: 'column', gap: 4, justifyContent: 'center' }}>
             <div className="micro" style={{ color: 'var(--color-accent-800)', fontWeight: 700 }}>{hideRank ? p.tag : `#1 · ${p.tag}`}</div>

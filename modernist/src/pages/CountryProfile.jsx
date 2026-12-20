@@ -24,7 +24,7 @@ import FederationProgressionTab from '../components/FederationProgression'
 import MedalStandings from '../components/MedalStandings'
 import { Loading, notify, Empty, SectHead, Seg, Pager, Modal, FilterBar } from '../components/ui'
 import { MiniBars, MiniHBars, CHART_COLORS } from '../components/MiniCharts'
-import { nameTie, formatDate, formatNumber, formatTime, mediaUrl, flagAlpha2, recordEventLabel } from '../utils'
+import { nameTie, formatDate, formatNumber, formatTime, mediaUrl, flagAlpha2, recordEventLabel, nameInitials } from '../utils'
 import { mulberry32, pickHighlights } from '../utils/highlightShuffle'
 import Pic from '../components/Pic'
 
@@ -1084,7 +1084,7 @@ function RecordsTab({ records, country }) {
             <div key={i} style={{ borderRadius: 0, textAlign: 'center', background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)', padding: '16px 16px 20px', display: 'flex', flexDirection: 'column' }}>
               {/* Large rounded photo */}
               <div style={{ width: '100%', aspectRatio: '1 / 1.05', borderRadius: 0, overflow: 'hidden', background: 'var(--color-neutral-200)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 64, color: 'var(--color-neutral-700)' }}>
-                {r.swimmer_photo ? <Pic kind="person" w={160} src={r.swimmer_photo} /> : <Waves size={22} aria-hidden="true" />}
+                {r.swimmer_photo ? <Pic kind="person" w={160} src={r.swimmer_photo} /> : <span className="ap-initials-fill" aria-hidden="true">{nameInitials(r.swimmer)}</span>}
               </div>
               <div style={{ paddingTop: 16 }}>
                 <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>
@@ -1700,7 +1700,7 @@ function StatisticsTab({ profile, country, topSwimmers, topMedalists, records, m
         <div className="m-hl4-photo" style={{ width: 100, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, color: 'rgba(255,255,255,0.35)', flexShrink: 0, overflow: 'hidden' }}>
           {photo
             ? <Pic kind="person" w={160} src={photo} />
-            : <Waves size={22} aria-hidden="true" />}
+            : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 32 }}>{nameInitials(name)}</span>}
         </div>
         {/* Info */}
         <div className="m-hl4-info" style={{ padding: '12px 12px', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
@@ -2527,10 +2527,16 @@ export default function CountryProfile({ arabFed = false }) {
               {/* RIGHT: Highlight cards — random 4 from a pool of ~11 ideas,
                   reshuffled every visit, distinct swimmers within a set */}
               {(() => {
-                const hl = ({ photo, emoji = <Waves size={22} aria-hidden="true" />, title, big, sub, name, extra, icon, badgeEl, navy }) => (
+                const hl = (c) => {
+                  const { photo, emoji = <Waves size={22} aria-hidden="true" />, title, big, sub, name, extra, icon, badgeEl, navy } = c
+                  return (
                   <div style={navy ? hCardNavy : hCard}>
                     <div style={{ ...(navy ? hPhotoNavy : hPhoto), overflow: 'hidden' }}>
-                      {photo ? <Pic kind="person" w={160} src={photo} /> : emoji}
+                      {photo
+                        ? <Pic kind="person" w={160} src={photo} />
+                        : ('photo' in c && typeof name === 'string' && name
+                          ? <span className="ap-initials-fill" aria-hidden="true">{nameInitials(name)}</span>
+                          : emoji)}
                     </div>
                     <div style={hBody}>
                       <div className="hl-title" style={navy ? hTitleNavy : hTitle}>{title}</div>
@@ -2545,7 +2551,8 @@ export default function CountryProfile({ arabFed = false }) {
                     {icon === undefined ? (navy ? barsIconNavy : barsIcon) : icon}
                     {badgeEl}
                   </div>
-                )
+                  )
+                }
                 const t = profile.trending
                 const trendUp = t && (t.is_new || t.is_hot || (t.delta ?? 0) > 0)
                 const goldKing = [...topMedalists].sort((a, b) => (b.gold || 0) - (a.gold || 0) || nameTie(a, b))[0]
@@ -2568,9 +2575,9 @@ export default function CountryProfile({ arabFed = false }) {
                   { key: 'leading-woman', person: leadingWoman && nameKey(leadingWoman.name), valid: !!leadingWoman, render: () => hl({ photo: leadingWoman.photo, title: 'Leading Woman', big: leadingWoman.best_time || '—', sub: leadingWoman.best_event || '', name: leadingWoman.name, extra: leadingWoman.championship }) },
                   { key: 'collector', person: collector && nameKey(collector.rec.swimmer), valid: !!(collector && collector.n > 1), render: () => hl({ photo: collector.rec.swimmer_photo, title: 'Most Records', big: collector.n, sub: 'Records Held', name: collector.rec.swimmer, icon: <span style={{ position: 'absolute', right: 14, bottom: 12, fontSize: 24 }}>⏱</span> }) },
                   { key: 'oldest-record', person: oldestRecord && nameKey(oldestRecord.swimmer), valid: !!oldestRecord, render: () => hl({ photo: oldestRecord.swimmer_photo, title: 'Longest-Standing Record', big: oldestRecord.time || '—', sub: `${oldestRecord.event || ''} · unbroken since ${oldestRecord.date.slice(0, 4)}`, name: oldestRecord.swimmer, icon: <span style={{ position: 'absolute', right: 14, bottom: 12, fontSize: 24 }}><Landmark size={20} aria-hidden="true" /></span> }) },
-                  { key: 'podium', valid: gsb.g + gsb.s + gsb.b > 0, render: () => hl({ navy: true, emoji: <Medal size={22} aria-hidden="true" />, title: 'Total Medals', big: formatNumber(gsb.g + gsb.s + gsb.b), sub: 'Medals Across All Competitions', name: <GSB gold={gsb.g} silver={gsb.s} bronze={gsb.b} /> }) },
-                  { key: 'host', valid: hostedIntl.length > 0, render: () => hl({ navy: true, emoji: <Landmark size={22} aria-hidden="true" />, title: 'Championship Host', big: hostedIntl.length, sub: `International Championship${hostedIntl.length === 1 ? '' : 's'} Hosted`, name: lastHosted?.name, extra: lastHosted?.date ? `Most recent · ${lastHosted.date.slice(0, 4)}` : null }) },
-                  { key: 'quick-stats', valid: !!profile.stats, render: () => hl({ navy: true, title: 'Quick Stats', big: formatNumber(profile.stats?.swimmers), sub: 'Total Swimmers', name: `${formatNumber(profile.stats?.medals)} Medals · ${formatNumber(profile.stats?.records)} Records` }) },
+                  { key: 'podium', valid: gsb.g + gsb.s + gsb.b > 0, render: () => hl({ emoji: <Medal size={22} aria-hidden="true" />, title: 'Total Medals', big: formatNumber(gsb.g + gsb.s + gsb.b), sub: 'Medals Across All Competitions', name: <GSB gold={gsb.g} silver={gsb.s} bronze={gsb.b} /> }) },
+                  { key: 'host', valid: hostedIntl.length > 0, render: () => hl({ emoji: <Landmark size={22} aria-hidden="true" />, title: 'Championship Host', big: hostedIntl.length, sub: `International Championship${hostedIntl.length === 1 ? '' : 's'} Hosted`, name: lastHosted?.name, extra: lastHosted?.date ? `Most recent · ${lastHosted.date.slice(0, 4)}` : null }) },
+                  { key: 'quick-stats', valid: !!profile.stats, render: () => hl({ title: 'Quick Stats', big: formatNumber(profile.stats?.swimmers), sub: 'Total Swimmers', name: `${formatNumber(profile.stats?.medals)} Medals · ${formatNumber(profile.stats?.records)} Records` }) },
                 ]
                 const picked = pickHighlights(pool, mulberry32(hlSeed), 5)
                 return (
@@ -2589,7 +2596,7 @@ export default function CountryProfile({ arabFed = false }) {
                   {/* Large circular portrait, no ring */}
                   <div style={{ padding: '22px 0 8px' }}>
                     <div style={{ width: 200, height: 200, borderRadius: '50%', background: 'var(--asw-portrait-bg)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
-                      {r.swimmer_photo ? <Pic kind="person" w={320} src={r.swimmer_photo} /> : <Waves size={22} aria-hidden="true" />}
+                      {r.swimmer_photo ? <Pic kind="person" w={320} src={r.swimmer_photo} /> : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 64 }}>{nameInitials(r.swimmer)}</span>}
                     </div>
                   </div>
                   <div style={{ padding: '12px 12px 14px' }}>

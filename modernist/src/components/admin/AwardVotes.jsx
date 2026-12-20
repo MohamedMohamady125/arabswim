@@ -10,6 +10,7 @@ import { CropUpload } from '../ImageCropper'
 import { notify, Modal, Seg } from '../ui'
 import Flag from '../Flag'
 import Pic from '../Pic'
+import { nameInitials } from '../../utils'
 
 const STATUS = { DRAFT: 'Draft — not public yet', OPEN: 'Open — people can vote', CLOSED: 'Closed' }
 const GENDERS = [{ value: 'MEN', label: 'Men' }, { value: 'WOMEN', label: 'Women' }, { value: 'GIRLS', label: 'Girls' }, { value: 'BOYS', label: 'Boys' }]
@@ -134,7 +135,7 @@ export default function AwardVotes({ onAnnounced }) {
           <ul className="awv-noms">
             {p.nominees.map((n) => (
               <li key={n.id} className={p.winner === n.id ? 'is-winner' : undefined}>
-                <span className="awv-thumb">{n.photo_url && <Pic kind="person" w={80} src={n.photo_url} alt="" />}</span>
+                <span className="awv-thumb ap-initials">{n.photo_url ? <Pic kind="person" w={80} src={n.photo_url} alt="" /> : <span aria-hidden="true" style={{ fontSize: 12 }}>{nameInitials(n.name)}</span>}</span>
                 <span className="awv-nom-main">
                   <span className="awv-nom-name">
                     <Flag code={n.country_detail?.code} name={n.country_detail?.name} /> {n.name}

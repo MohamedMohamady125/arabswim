@@ -613,24 +613,23 @@ function RecordCards({ rows, onRemove }) {
     <div className="record-cards">
       {rows.map((r) => (
                 <div key={r.id} className="at-rec-card">
-                  {r.swimmer_detail?.photo && (
+                  {r.swimmer_detail?.photo ? (
                     <Pic kind="person" w={256}
                       src={r.swimmer_detail.photo}
                       alt={r.swimmer_detail?.name}
                       className="grayscale"
                       style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10 }}
                     />
+                  ) : (
+                    <div className="ap-initials" aria-hidden="true" style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10, fontSize: 32 }}>
+                      {r.swimmer_detail?.is_relay_team && r.swimmer_detail?.nationality_detail?.code
+                        ? <Flag large code={r.swimmer_detail.nationality_detail.code} name={r.swimmer_detail.nationality_detail.name} />
+                        : nameInitials(r.swimmer_detail?.name)}
+                    </div>
                   )}
-                  {/* 1 — scope + age category (Open / under-age). Without a photo the card
-                      opens on a compact avatar row, not an empty square (Cognitive Load) */}
+                  {/* 1 — scope + age category (Open / under-age). Without a photo the square
+                      above shows the navy initials tile, never an empty square (Cognitive Load) */}
                   <div className="at-rec-head">
-                    {!r.swimmer_detail?.photo && (
-                      <span className="at-rec-avatar" aria-hidden="true">
-                        {r.swimmer_detail?.is_relay_team && r.swimmer_detail?.nationality_detail?.code
-                          ? <Flag large code={r.swimmer_detail.nationality_detail.code} name={r.swimmer_detail.nationality_detail.name} />
-                          : nameInitials(r.swimmer_detail?.name)}
-                      </span>
-                    )}
                     {/* .at-sep: separators are rules clipped at each line start, so a wrapped line never begins or ends on one */}
                     <div className="card-kicker at-sep">
                       <span>

@@ -143,7 +143,7 @@ export default function Medals() {
     if (country) params[isNational ? 'host_country' : 'country'] = country
     Promise.allSettled([
       isNational ? Promise.resolve(null) : getMedalSummary(params),
-      isNational ? getMedalClubSummary(params) : Promise.resolve(null),
+      getMedalClubSummary(params),
       // Full swimmer tally within a championship; capped list globally
       getMedalSwimmerSummary({ ...params, limit: championship ? 'all' : 100 }),
     ]).then(([sRes, cRes, swRes]) => {
@@ -188,7 +188,7 @@ export default function Medals() {
 
   const scopeOptions = [
     ...(!isNational ? [{ value: 'country', label: 'Country' }] : []),
-    ...(isNational ? [{ value: 'club', label: 'Club' }] : []),
+    { value: 'club', label: 'Club' },
     { value: 'swimmer', label: 'Swimmer' },
   ]
 

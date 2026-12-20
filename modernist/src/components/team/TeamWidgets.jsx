@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import api from '../../api/client'
 import Flag from '../Flag'
 import { Loading, Empty, Seg, MedalIcon } from '../ui'
-import { nameTie, formatDate, formatPoints, formatTime, poolLabel, recordEventLabel } from '../../utils'
+import { nameTie, formatDate, formatPoints, formatTime, poolLabel, recordEventLabel, nameInitials } from '../../utils'
 import Pic from '../Pic'
 
 const INK = 'var(--color-accent-800)'
@@ -388,8 +388,8 @@ export function RecordsTab({ records, photoById, sexById, typeOrder, typeLabels,
                     <Pic kind="person" w={256} src={photo} alt={r.swimmer_name} className="grayscale"
                       style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10 }} />
                   ) : (
-                    <div style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10, background: 'var(--color-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: HEAD, fontWeight: 800, fontSize: 32, color: 'var(--color-accent)' }}>
-                      {(r.swimmer_name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('')}
+                    <div style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10, background: 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: HEAD, fontWeight: 800, fontSize: 32, color: '#fff' }}>
+                      {nameInitials(r.swimmer_name)}
                     </div>
                   )}
                   {/* 1 — scope + age category */}

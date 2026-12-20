@@ -99,6 +99,8 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
   line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 var(--space-2);
+  /* Every heading is Title Case regardless of how the source text was typed */
+  text-transform: capitalize;
 }
 h1 { font-size: 40px; }
 h2 { font-size: 32px; }
@@ -1232,7 +1234,7 @@ div.results-group-row { padding: 6px 8px !important; margin-top: 6px; }
 
 /* ---------- Profile pages (club, academy, federation): same flat look as the rest ---------- */
 /* Jakob's Law + Similarity: one section heading and one tab bar across every profile */
-.prof-h { font-family: var(--font-heading); font-weight: 800; font-size: 20px; letter-spacing: -0.01em; line-height: 1.2; color: var(--color-accent-800); margin: 24px 0 16px; text-transform: none; }
+.prof-h { font-family: var(--font-heading); font-weight: 800; font-size: 20px; letter-spacing: -0.01em; line-height: 1.2; color: var(--color-accent-800); margin: 24px 0 16px; text-transform: capitalize; }
 .prof-tabs { display: flex; align-items: center; gap: 12px; padding: 12px 32px; }
 .prof-tabs .seg { flex-wrap: wrap; }
 @media (max-width: 760px) { .prof-tabs { padding: 0 16px; } .prof-tabs .seg { flex-wrap: nowrap; } }

@@ -166,7 +166,12 @@ export default function Medals() {
     if (scope === 'swimmer') return swimmerRows.filter((r) => r.swimmer__name)
     const byCode = {}
     for (const r of summary) byCode[r.swimmer__nationality__code] = r
-    const merged = regionCountries.map((c) => byCode[c.code] || {
+    // A country filter means "this country's tally", not a table of zeros
+    // for everyone else — show just the chosen country's row.
+    const pool = country
+      ? regionCountries.filter((c) => String(c.id) === String(country))
+      : regionCountries
+    const merged = pool.map((c) => byCode[c.code] || {
       swimmer__nationality__name: c.name,
       swimmer__nationality__code: c.code,
       swimmer__nationality__flag_url: c.flag_url,
@@ -176,7 +181,7 @@ export default function Medals() {
     // Nothing won for this selection → show the empty state, not an all-zero table
     if (!merged.some((r) => (r.gold || 0) + (r.silver || 0) + (r.bronze || 0) > 0)) return []
     return merged
-  }, [scope, summary, clubRows, swimmerRows, regionCountries])
+  }, [scope, summary, clubRows, swimmerRows, regionCountries, country])
 
   // National + country filter → only show that federation's meets in the picker
   const visibleMeets = useMemo(
@@ -195,7 +200,13 @@ export default function Medals() {
   const countrySelect = (
     <select
       className="select" aria-label="Country" style={{ flex: '1 1 150px', width: 'auto', minWidth: 0, maxWidth: 280 }} value={country}
-      onChange={(e) => { setCountry(e.target.value); setChampionship('') }}
+      onChange={(e) => {
+        setCountry(e.target.value)
+        // National: the meet list itself is per-host-country, so a host change
+        // invalidates the picked meet. Elsewhere country = nationality and the
+        // picked championship stays valid.
+        if (isNational) setChampionship('')
+      }}
     >
       <option value="">All countries</option>
       {regionCountries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

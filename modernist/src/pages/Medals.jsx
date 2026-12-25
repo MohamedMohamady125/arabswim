@@ -55,12 +55,10 @@ export default function Medals() {
   const [allMeets, setAllMeets] = useState(null) // every championship, fetched once (null = not loaded)
   const [moreCats, setMoreCats] = useState(false) // categories without any championship stay behind "More"
   const [query, setQuery] = useState('')
-  const [showAll, setShowAll] = useState(false)
   const [failed, setFailed] = useState(false) // the tally request itself failed (not "no medals")
   const [tryKey, setTryKey] = useState(0)
   const [championship, setChampionship] = useState('')
   const [gender, setGender] = useState('')
-  const [scope, setScope] = useState('country')
   const [country, setCountry] = useState('')
   const [countries, setCountries] = useState([])
   const [summary, setSummary] = useState([])
@@ -99,11 +97,10 @@ export default function Medals() {
     return countries.filter((c) => allowed.has(c.code))
   }, [countries, category])
 
-  // Default view per category: club tally for National, country tally otherwise.
+  // A category change starts clean: the old meet belongs to the old category
   useEffect(() => {
     setChampionship('')
-    setScope(isNational ? 'club' : 'country')
-  }, [category, isNational])
+  }, [category])
 
   const meetCount = useMemo(() => {
     const n = {}
@@ -128,7 +125,7 @@ export default function Medals() {
   }, [allMeets, classifications, meetCount, category])
 
   // a new selection starts again from the top of the table
-  useEffect(() => { setQuery(''); setShowAll(false) }, [category, scope, championship, gender, country])
+  useEffect(() => { setQuery('') }, [category, championship, gender, country])
 
   useEffect(() => {
     if (!classificationId) return
@@ -159,11 +156,8 @@ export default function Medals() {
     return () => { alive = false }
   }, [classificationId, championship, gender, country, isNational, tryKey])
 
-  // For country scope: merge API results with full Arab country list so every country shows
-  const rows = useMemo(() => {
-    // Blank buckets (medals with no club / no swimmer name) never rank as rows
-    if (scope === 'club') return clubRows.filter((r) => r.result__team || r.team_id)
-    if (scope === 'swimmer') return swimmerRows.filter((r) => r.swimmer__name)
+  // Country tally: merge API results with full Arab country list so every country shows
+  const countryTable = useMemo(() => {
     const byCode = {}
     for (const r of summary) byCode[r.swimmer__nationality__code] = r
     // A country filter means "this country's tally", not a table of zeros
@@ -181,7 +175,10 @@ export default function Medals() {
     // Nothing won for this selection → show the empty state, not an all-zero table
     if (!merged.some((r) => (r.gold || 0) + (r.silver || 0) + (r.bronze || 0) > 0)) return []
     return merged
-  }, [scope, summary, clubRows, swimmerRows, regionCountries, country])
+  }, [summary, regionCountries, country])
+  // Blank buckets (medals with no club / no swimmer name) never rank as rows
+  const clubTable = useMemo(() => clubRows.filter((r) => r.result__team || r.team_id), [clubRows])
+  const swimmerTable = useMemo(() => swimmerRows.filter((r) => r.swimmer__name), [swimmerRows])
 
   // National + country filter → only show that federation's meets in the picker
   const visibleMeets = useMemo(
@@ -190,12 +187,6 @@ export default function Medals() {
       : meets),
     [meets, isNational, country],
   )
-
-  const scopeOptions = [
-    ...(!isNational ? [{ value: 'country', label: 'Country' }] : []),
-    { value: 'club', label: 'Club' },
-    { value: 'swimmer', label: 'Swimmer' },
-  ]
 
   const countrySelect = (
     <select
@@ -240,13 +231,7 @@ export default function Medals() {
     return groups
   }, [visibleMeets])
 
-  const noun = scope === 'country' ? 'countries' : scope === 'club' ? 'clubs' : 'swimmers'
-  const nameOf = (r) => (scope === 'country' ? `${r.swimmer__nationality__name} ${r.swimmer__nationality__code}` : scope === 'club' ? r.result__team : r.swimmer__name)
-  // rank is fixed before searching, so a found club keeps its real position
-  const ranked = useMemo(() => rows.map((r, i) => ({ ...r, _rank: i + 1 })), [rows])
   const q = norm(query)
-  const found = q ? ranked.filter((r) => norm(nameOf(r)).includes(q)) : ranked
-  const capped = !q && !showAll && found.length > FIRST_ROWS + 5
   const filtersActive = !!(country || championship || gender || query)
   const clearAll = () => { setCountry(''); setChampionship(''); setGender(''); setQuery('') }
   const selectedMeet = championship ? meets.find((m) => String(m.id) === String(championship)) : null
@@ -269,8 +254,7 @@ export default function Medals() {
       {/* Common Region: every filter of the table in one bar, with the result
           count and a way back to the default (Working Memory) */}
       <div className="at-medals-fb">
-      <FilterBar count={loading || loadFailed || failed ? null : found.length} noun={found.length === 1 ? noun.replace(/ies$/, 'y').replace(/s$/, '') : noun} active={filtersActive} onClear={clearAll}>
-        <Seg options={scopeOptions} value={scope} onChange={setScope} />
+      <FilterBar count={null} noun="" active={filtersActive} onClear={clearAll}>
         <Seg
           options={[{ value: '', label: 'All' }, { value: 'M', label: 'Men' }, { value: 'F', label: 'Women' }]}
           value={gender}
@@ -286,15 +270,13 @@ export default function Medals() {
             </optgroup>
           ))}
         </select>
-        {scope !== 'country' && (
-          <input
-            className="input" type="search" autoComplete="off"
-            style={{ flex: '1 1 160px', width: 'auto', minWidth: 0, maxWidth: 220 }}
-            placeholder={scope === 'club' ? 'Find a club' : 'Find a swimmer'}
-            aria-label={scope === 'club' ? 'Find a club' : 'Find a swimmer'}
-            value={query} onChange={(e) => setQuery(e.target.value)}
-          />
-        )}
+        <input
+          className="input" type="search" autoComplete="off"
+          style={{ flex: '1 1 160px', width: 'auto', minWidth: 0, maxWidth: 220 }}
+          placeholder="Find a club or swimmer"
+          aria-label="Find a club or swimmer"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+        />
       </FilterBar>
       </div>
 
@@ -306,7 +288,7 @@ export default function Medals() {
         <Empty label="Medal table could not be loaded" hint="Check your connection and try again.">
           <button type="button" className="btn btn-secondary" onClick={() => setTryKey((k) => k + 1)}>Try again</button>
         </Empty>
-      ) : rows.length === 0 ? (
+      ) : countryTable.length + clubTable.length + swimmerTable.length === 0 ? (
         <Empty
           label={allMeets && meets.length === 0 ? `No ${category} championships in the database yet` : 'No medals recorded for this selection'}
           hint={allMeets && meets.length === 0 ? 'Pick another category above.' : 'Try another category, country or championship.'}
@@ -315,30 +297,73 @@ export default function Medals() {
             <button type="button" className="btn btn-secondary" onClick={clearAll}>Clear filters</button>
           )}
         </Empty>
-      ) : found.length === 0 ? (
-        <Empty label={`No ${scope === 'club' ? 'club' : 'swimmer'} matches "${query.trim()}"`} hint="Check the spelling or try part of the name.">
-          <button type="button" className="btn btn-secondary" onClick={() => setQuery('')}>Clear search</button>
-        </Empty>
       ) : (
         <div className="pad at-medals">
-          {/* Working Memory: say what the table covers and how it is ordered */}
+          {/* Working Memory: say what the tables cover and how they are ordered */}
           <div className="micro" style={{ marginBottom: 12 }}>
             {selectedMeet ? selectedMeet.name : `All ${category} championships`}
             {/* gold-first ordering is the convention — phones drop the words */}
             <span className="rf-dup">{' · '}ranked by gold, then silver, then bronze</span>
-            {scope === 'swimmer' && !championship && rows.length >= 100 ? ' · top 100 swimmers' : ''}
           </div>
+          {/* Chunking: every tally on one screen — countries, then clubs, then
+              swimmers — instead of a scope toggle the reader has to remember */}
+          {!isNational && (
+            <TallySection kind="country" title="By Country" rows={countryTable} q={q}
+              countryIdByCode={countryIdByCode} filterKey={`${category}:${championship}:${gender}:${country}`}
+              onClearSearch={() => setQuery('')} />
+          )}
+          <TallySection kind="club" title="By Club" rows={clubTable} q={q}
+            filterKey={`${category}:${championship}:${gender}:${country}`}
+            onClearSearch={() => setQuery('')} />
+          <TallySection kind="swimmer" title="By Swimmer" rows={swimmerTable} q={q}
+            note={!championship && swimmerTable.length >= 100 ? 'pick a championship for every medalist' : ''}
+            filterKey={`${category}:${championship}:${gender}:${country}`}
+            onClearSearch={() => setQuery('')} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+const TALLY_NOUN = { country: 'countries', club: 'clubs', swimmer: 'swimmers' }
+
+// One tally table — countries, clubs or swimmers — with its own podium,
+// row cap and search-aware empty state
+function TallySection({ kind, title, rows, q, countryIdByCode = {}, note = '', filterKey, onClearSearch }) {
+  const [showAll, setShowAll] = useState(false)
+  // a new filter selection starts the section from its top again
+  useEffect(() => { setShowAll(false) }, [filterKey])
+  const nameOf = (r) => (kind === 'country' ? `${r.swimmer__nationality__name} ${r.swimmer__nationality__code}` : kind === 'club' ? r.result__team : r.swimmer__name)
+  // rank is fixed before searching, so a found club keeps its real position
+  const ranked = useMemo(() => rows.map((r, i) => ({ ...r, _rank: i + 1 })), [rows])
+  const found = q ? ranked.filter((r) => norm(nameOf(r)).includes(q)) : ranked
+  const capped = !q && !showAll && found.length > FIRST_ROWS + 5
+  const noun = TALLY_NOUN[kind]
+  if (rows.length === 0 && !q) return null // nothing won in this scope → no empty shell section
+  return (
+    <section style={{ marginBottom: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', margin: '4px 0 10px' }}>
+        <h2 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>{title}</h2>
+        <span className="asw-num micro">{found.length.toLocaleString('en-US')} {found.length === 1 ? noun.replace(/ies$/, 'y').replace(/s$/, '') : noun}{note ? ` · ${note}` : ''}</span>
+      </div>
+      {found.length === 0 ? (
+        <div className="micro" style={{ padding: '6px 0 2px' }}>
+          No {noun.replace(/ies$/, 'y').replace(/s$/, '')} matches “{q}” —{' '}
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 32, padding: '0 8px' }} onClick={onClearSearch}>Clear search</button>
+        </div>
+      ) : (
+        <>
           <MedalStandings
             rows={capped ? found.slice(0, FIRST_ROWS) : found}
             showPodium={!q}
-            stackPodiumOnPhone={scope !== 'country'}
+            stackPodiumOnPhone={kind !== 'country'}
             rankOf={(row) => row._rank}
-            entityHeader={scope === 'country' ? 'Country' : scope === 'club' ? 'Club' : 'Swimmer'}
-            rowKey={(row, i) => (scope === 'country'
+            entityHeader={kind === 'country' ? 'Country' : kind === 'club' ? 'Club' : 'Swimmer'}
+            rowKey={(row, i) => (kind === 'country'
               ? row.swimmer__nationality__code
-              : scope === 'club' ? (row.team_id ?? row.result__team) : row.swimmer__id) ?? i}
+              : kind === 'club' ? (row.team_id ?? row.result__team) : row.swimmer__id) ?? i}
             renderPodiumChip={(row) => (
-              scope === 'club' ? (
+              kind === 'club' ? (
                 <>
                   <ClubLogo logo={row.team_logo} name={row.result__team} size={20} />
                   <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.result__team || '—'}</span>
@@ -347,14 +372,14 @@ export default function Medals() {
                 <>
                   <Flag code={row.swimmer__nationality__code} name={row.swimmer__nationality__name} />
                   <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {scope === 'swimmer' ? row.swimmer__name : row.swimmer__nationality__code}
+                    {kind === 'swimmer' ? row.swimmer__name : row.swimmer__nationality__code}
                   </span>
                 </>
               )
             )}
             renderEntity={(row) => (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-                {scope === 'country' && (
+                {kind === 'country' && (
                   <>
                     <Flag code={row.swimmer__nationality__code} name={row.swimmer__nationality__name} />
                     {/* Law of Similarity: countries open their federation, like clubs and swimmers open theirs */}
@@ -363,7 +388,7 @@ export default function Medals() {
                       : <span style={{ fontWeight: 700 }}>{row.swimmer__nationality__name}</span>}
                   </>
                 )}
-                {scope === 'club' && (
+                {kind === 'club' && (
                   <>
                     <ClubLogo logo={row.team_logo} name={row.result__team} />
                     {row.team_id
@@ -371,7 +396,7 @@ export default function Medals() {
                       : <span style={{ fontWeight: 700 }}>{row.result__team || '—'}</span>}
                   </>
                 )}
-                {scope === 'swimmer' && (
+                {kind === 'swimmer' && (
                   <>
                     <Flag code={row.swimmer__nationality__code} name={row.swimmer__nationality__name} />
                     <Link to={`/swimmers/${row.swimmer__id}`} style={{ color: 'inherit', textDecoration: 'none', fontWeight: 700 }}>{row.swimmer__name}</Link>
@@ -388,8 +413,8 @@ export default function Medals() {
               <span className="micro">Showing the top {FIRST_ROWS}</span>
             </div>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </section>
   )
 }

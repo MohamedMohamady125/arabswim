@@ -272,7 +272,9 @@ function AnswerTable({ columns, rows }) {
    gradient pill bar per row. Fixed 540px canvas exported at 2x = 1080px,
    Instagram-ready via the Download PNG button. */
 
-const POSTER_NAVY = 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)'
+const POSTER_NAVY = 'linear-gradient(180deg, #123358 0%, #071a2d 16%, #02101f 55%, #000c17 100%)'
+const POSTER_INK = '#0e1047'   // wordmark, lines and date line — the template's navy-indigo
+const POSTER_BLACK = '#020203' // headline and subtitle — the template prints them black
 const POSTER_BAR_SHADOW = '0 3px 6px rgba(4,13,28,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.4)'
 
 // "AS OF 31 OCTOBER 2026" — the template writes dates long and uppercase
@@ -366,16 +368,16 @@ function PosterCell({ row, col, nameMax = 96 }) {
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: fitPx(row.country, 9.5, 50, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: fitPx(row.country, 9.5, 38, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
-    return <span className="asw-num" style={{ fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
+    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 16, 42, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
   }
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
   }
   if (col.type === 'date' || /date|set on/i.test(col.label)) {
-    return <span className="asw-num" style={{ fontSize: 10.5, fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em' }}>{posterShortDate(row[col.key])}</span>
+    return <span className="asw-num" style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em' }}>{posterShortDate(row[col.key])}</span>
   }
   // meets and other text: condensed caps like the template's MEET column,
   // clamped to two lines so every bar keeps the template's height
@@ -403,7 +405,7 @@ function posterColumns(columns) {
   return picked.length >= 3 ? picked : columns.slice(0, 6)
 }
 
-const POSTER_COL_WIDTH = { swimmer: null, time: 60, meet: 130, country: 62, date: 72, num: 46, text: 78 }
+const POSTER_COL_WIDTH = { swimmer: null, time: 50, meet: 152, country: 48, date: 78, num: 46, text: 78 }
 
 function posterColWidth(c) {
   return c.key === 'swimmer' || c.type === 'swimmer' ? null
@@ -415,13 +417,13 @@ function posterColWidth(c) {
     : POSTER_COL_WIDTH.text
 }
 
-function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, values, events, countries, classifications, championships }) {
+function AnswerPoster({ report, rows, columns: allColumns, meta, values, events, countries, classifications, championships }) {
   const canvasRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
   // Free width the swimmer column really gets: 496px table minus the rank
   // column and every fixed column, minus cell padding, flag and gap
-  const nameMax = Math.max(60, 496 - 32 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
+  const nameMax = Math.max(60, 500 - 29 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
@@ -438,7 +440,9 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
   // No gender/event filter → no subtitle: the headline already states the claim
   const [subtitle, setSubtitle] = useState([gender, eventName.toUpperCase()].filter(Boolean).join(' '))
   const [asOfLine, setAsOfLine] = useState(defaultAsOf)
-  const [contextLine, setContextLine] = useState(filterSummary || '')
+  // The template carries no context line under the date — start blank,
+  // the admin types one only when a poster needs it
+  const [contextLine, setContextLine] = useState('')
 
   const download = async () => {
     if (!canvasRef.current || downloading) return
@@ -484,28 +488,28 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
         {/* fixed 540px canvas: the exported file is identical on phone and laptop */}
         <div ref={canvasRef} style={{
           width: 540, minWidth: 540, boxSizing: 'border-box',
-          background: 'linear-gradient(180deg, #f6fafd 0%, #e8f0f7 100%)',
-          padding: '30px 22px 20px', textAlign: 'center',
+          background: 'linear-gradient(180deg, #f2fafd 0%, #e6f1f7 100%)',
+          padding: '16px 20px 30px', textAlign: 'center',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: '#0e2744', fontWeight: 800, letterSpacing: '0.34em', fontSize: 13, fontFamily: 'var(--font-heading)' }}>
-            <span style={{ width: 56, height: 2, background: '#0e2744' }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: POSTER_INK, fontWeight: 800, letterSpacing: '0.34em', fontSize: 14, fontFamily: 'var(--font-heading)' }}>
+            <span style={{ width: 56, height: 2, background: POSTER_INK }} />
             ARABSWIM
-            <span style={{ width: 56, height: 2, background: '#0e2744' }} />
+            <span style={{ width: 56, height: 2, background: POSTER_INK }} />
           </div>
           {(() => {
             // A long descriptive claim takes two bigger lines instead of one tiny one
-            const one = fitPx(headline, 52, 492, { weight: 400, family: "Anton, sans-serif", min: 24 })
+            const one = fitPx(headline, 57, 500, { weight: 400, family: "Anton, sans-serif", min: 24 })
             const wraps = one < 34
-            const size = wraps ? fitPx(headline, 38, 935, { weight: 400, family: "Anton, sans-serif", min: 22 }) : one
+            const size = wraps ? fitPx(headline, 38, 950, { weight: 400, family: "Anton, sans-serif", min: 22 }) : one
             return (
-              <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: size, color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.04, marginTop: 12, letterSpacing: '0.01em', whiteSpace: wraps ? 'normal' : 'nowrap' }}>
+              <div style={{ fontFamily: "'Anton', var(--font-heading)", fontWeight: 400, fontSize: size, color: POSTER_BLACK, textTransform: 'uppercase', lineHeight: 1.04, marginTop: 16, letterSpacing: '0.01em', whiteSpace: wraps ? 'normal' : 'nowrap' }}>
                 {headline}
               </div>
             )
           })()}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 10 }}>
             {subtitle.trim() && (
-              <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: fitPx(subtitle, 26, course ? 420 : 492, { weight: 400, family: "Anton, sans-serif", min: 14 }), color: '#0b1526', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+              <span style={{ fontFamily: "'Anton', var(--font-heading)", fontSize: fitPx(subtitle, 28, course ? 420 : 500, { weight: 400, family: "Anton, sans-serif", min: 14 }), color: POSTER_BLACK, textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
                 {subtitle}
               </span>
             )}
@@ -516,7 +520,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
             )}
           </div>
           {asOfLine.trim() && (
-            <div style={{ fontWeight: 800, letterSpacing: '0.22em', fontSize: 16, color: '#0e2744', margin: '12px 0 0', fontFamily: 'var(--font-heading)', textTransform: 'uppercase' }}>
+            <div style={{ fontWeight: 800, letterSpacing: '0.22em', fontSize: 16, color: POSTER_INK, margin: '15px 0 0', fontFamily: 'var(--font-heading)', textTransform: 'uppercase' }}>
               {asOfLine}
             </div>
           )}
@@ -525,9 +529,9 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
               {contextLine}
             </div>
           )}
-          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 14 }}>
+          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 12 }}>
             <colgroup>
-              <col style={{ width: 32 }} />
+              <col style={{ width: 29 }} />
               {columns.map((c) => {
                 const w = posterColWidth(c)
                 return <col key={c.key} style={w ? { width: w } : undefined} />
@@ -537,11 +541,13 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
               <tr>
                 {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i, arr) => (
                   <th key={i} style={{
-                    background: POSTER_NAVY, color: '#fff', fontSize: 10, letterSpacing: '0.05em',
+                    background: POSTER_NAVY, color: '#fff',
+                    // each label shrinks to its own column so COUNTRY never clips
+                    fontSize: fitPx(h, 12.5, (i === 0 ? 29 : posterColWidth(columns[i - 1]) || 143) - 8, { weight: 800 }),
+                    letterSpacing: '0.05em',
                     fontFamily: 'var(--font-heading)', fontWeight: 800,
-                    padding: '9px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
+                    padding: '12px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
                     borderRadius: i === 0 ? '9px 0 0 9px' : i === arr.length - 1 ? '0 9px 9px 0' : 0,
-                    ...(i > 0 ? { borderLeft: '1px solid rgba(255,255,255,0.16)' } : {}),
                   }}>{h}</th>
                 ))}
               </tr>
@@ -565,9 +571,6 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, filterSummary, 
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 10, color: '#4c6075', marginTop: 10 }}>
-            The flag shows the country represented. Country is the meet host.
-          </div>
         </div>
       </div>
     </div>

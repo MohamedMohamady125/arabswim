@@ -1000,6 +1000,7 @@ export default function TeamDetail() {
   const [modal, setModal] = useState(null) // {type, payload}
   const [countryNews, setCountryNews] = useState([])
   const [medalistsAll, setMedalistsAll] = useState(false) // Medals tab: full list vs top 15
+  const [meetTallyAll, setMeetTallyAll] = useState(false) // Medals tab: club tally, every meet vs latest 10
   const [medalLogOpen, setMedalLogOpen] = useState(false) // Medals tab: flat log of every medal
   const [medSwimmer, setMedSwimmer] = useState('') // Medals log filter: by swimmer
   const [medTeam, setMedTeam] = useState('') // Medals log filter: by club / entity
@@ -1848,7 +1849,12 @@ export default function TeamDetail() {
       {tab === 'medals' && (
         <div className="pad-lg">
           <TabHeading title="Medals" />
-          {/* Tally by competition classification */}
+          {/* Club tally — the team's own medals, by classification then by meet */}
+          {medalBoxes.length > 0 && (
+            <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)', margin: '0 0 10px' }}>
+              Club Tally
+            </div>
+          )}
           {medalBoxes.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 24, justifyContent: 'center' }}>
               {medalBoxes.map((m) => (
@@ -1863,9 +1869,50 @@ export default function TeamDetail() {
             </div>
           )}
 
+          {/* Club tally per championship: when and where those medals were won */}
+          {medals.length > 0 && (() => {
+            const byMeet = new Map()
+            for (const m of medals) {
+              const k = m.championship_name || '—'
+              const g = byMeet.get(k) || { name: k, date: m.championship_date || '', gold: 0, silver: 0, bronze: 0, total: 0 }
+              const slot = m.medal_type === 'GOLD' ? 'gold' : m.medal_type === 'SILVER' ? 'silver' : 'bronze'
+              g[slot] += 1; g.total += 1
+              if ((m.championship_date || '') > g.date) g.date = m.championship_date
+              byMeet.set(k, g)
+            }
+            const meetRows = [...byMeet.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+            return (
+              <div style={{ marginBottom: 26 }}>
+                <div className="table-scroll" style={{ border: '1px solid var(--color-neutral-300)', background: '#fff' }}>
+                  <table className="table">
+                    <thead><tr><th>Championship</th><th style={{ textAlign: 'right' }}>Gold</th><th style={{ textAlign: 'right' }}>Silver</th><th style={{ textAlign: 'right' }}>Bronze</th><th style={{ textAlign: 'right' }}>Total</th></tr></thead>
+                    <tbody>
+                      {(meetTallyAll ? meetRows : meetRows.slice(0, 10)).map((r) => (
+                        <tr key={r.name}>
+                          <td style={{ fontWeight: 600 }}>{r.name}{r.date ? <span className="text-muted" style={{ fontWeight: 400 }}> · {String(r.date).slice(0, 4)}</span> : null}</td>
+                          <td className="asw-num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--asw-gold)' }}>{r.gold}</td>
+                          <td className="asw-num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--asw-silver)' }}>{r.silver}</td>
+                          <td className="asw-num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--asw-bronze)' }}>{r.bronze}</td>
+                          <td className="asw-num" style={{ textAlign: 'right', fontWeight: 800 }}>{r.total}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {meetRows.length > 10 && (
+                  <div style={{ textAlign: 'center', marginTop: 10 }}>
+                    <button type="button" className="btn btn-secondary" style={{ fontSize: 13, minHeight: 40, padding: '0 16px' }} onClick={() => setMeetTallyAll((v) => !v)}>
+                      {meetTallyAll ? 'Show the latest 10 only' : `Show all ${meetRows.length} championships`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
+
           {/* Medalists — each row opens that swimmer's medals, meet by meet */}
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '8px 0 10px' }}>
-            <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>Medalists · {medalists.length}</div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>Swimmers Tally · {medalists.length}</div>
             {medalists.length > 0 && <div style={{ fontSize: 13, color: 'var(--color-neutral-700)' }}>Open a swimmer to see every medal, meet by meet</div>}
           </div>
           {medalists.length === 0 ? <Empty label={`No medals won by this ${kind} yet`} /> : (

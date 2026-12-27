@@ -61,6 +61,14 @@ def _filtered_results(request):
         qs = qs.filter(championship__sub_classification_id=_int_param(p, 'sub_classification'))
     if p.get('country'):
         qs = qs.filter(nationality__code=p['country'].upper())
+    elif not p.get('swimmer'):
+        # "All countries" on the Reports page means every Arab country, never
+        # foreign guests at hosted meets. The result's own nationality wins;
+        # when it has none, the swimmer's nationality decides. A report about
+        # one named swimmer is exempt, so a guest's own profile still works.
+        qs = qs.filter(Q(nationality__region__in=('ARAB', 'GCC')) |
+                       Q(nationality__isnull=True,
+                         swimmer__nationality__region__in=('ARAB', 'GCC')))
     if p.get('host_country'):
         qs = qs.filter(championship__country__code=p['host_country'].upper())
     if p.get('team'):
@@ -102,6 +110,11 @@ def _filtered_medals(request):
         qs = qs.filter(championship__sub_classification_id=_int_param(p, 'sub_classification'))
     if p.get('country'):
         qs = qs.filter(nationality__code=p['country'].upper())
+    else:
+        # Same Arab-only default as _filtered_results above.
+        qs = qs.filter(Q(nationality__region__in=('ARAB', 'GCC')) |
+                       Q(nationality__isnull=True,
+                         swimmer__nationality__region__in=('ARAB', 'GCC')))
     if p.get('host_country'):
         qs = qs.filter(championship__country__code=p['host_country'].upper())
     if p.get('team'):

@@ -128,8 +128,8 @@ function FilterInput({ f, value, onChange, lookups }) {
     case 'country':
       return (
         <select className="select" style={CTRL} aria-label={f.label} value={value} onChange={(e) => set(e.target.value)}>
-          <option value="">All countries</option>
-          {lookups.countries.map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
+          <option value="">All Arab countries</option>
+          {lookups.countries.filter((c) => c.region !== 'OTHER').map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
         </select>
       )
     case 'classification':
@@ -202,6 +202,84 @@ function FilterInput({ f, value, onChange, lookups }) {
     default:
       return <input className="input" style={CTRL} aria-label={f.label} value={value} onChange={(e) => set(e.target.value)} />
   }
+}
+
+/* The backend exposes age_min/age_max and date_from/date_to as four raw
+   inputs. The form shows each pair as one control (Hick's Law): an age-group
+   select (U10…U18, same meaning as the rankings page: U14 = 14 and under)
+   and a year select — each with a custom option that reveals the raw pair. */
+function collapsePairs(filters) {
+  const keys = new Set(filters.map((f) => f.key))
+  const out = []
+  for (const f of filters) {
+    if (f.key === 'age_min' && keys.has('age_max')) continue
+    if (f.key === 'age_max' && keys.has('age_min')) { out.push({ key: 'age_group', label: 'Age', type: 'age_group' }); continue }
+    if (f.key === 'date_from' && keys.has('date_to')) continue
+    if (f.key === 'date_to' && keys.has('date_from')) { out.push({ key: 'period', label: 'Period', type: 'period' }); continue }
+    out.push(f)
+  }
+  return out
+}
+
+const AGE_GROUP_OPTIONS = ['U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18']
+
+function AgeGroupFilter({ values, onChange }) {
+  const [custom, setCustom] = useState(false)
+  const picked = custom ? 'custom' : (values.age_max && !values.age_min ? `U${values.age_max}` : '')
+  const pick = (v) => {
+    if (v === 'custom') { setCustom(true); return }
+    setCustom(false)
+    onChange('age_min', '')
+    onChange('age_max', v ? v.slice(1) : '')
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <select className="select" style={CTRL} aria-label="Age group" value={picked} onChange={(e) => pick(e.target.value)}>
+        <option value="">All ages (open)</option>
+        {AGE_GROUP_OPTIONS.map((g) => <option key={g} value={g}>{g} — {g.slice(1)} and under</option>)}
+        <option value="custom">Custom age range…</option>
+      </select>
+      {custom && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input type="number" className="input" style={{ ...CTRL, minWidth: 0 }} min="0" placeholder="Min age"
+            aria-label="Min age" value={values.age_min ?? ''} onChange={(e) => onChange('age_min', e.target.value)} />
+          <input type="number" className="input" style={{ ...CTRL, minWidth: 0 }} min="0" placeholder="Max age"
+            aria-label="Max age" value={values.age_max ?? ''} onChange={(e) => onChange('age_max', e.target.value)} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PeriodFilter({ values, onChange, years }) {
+  const from = values.date_from ?? ''
+  const to = values.date_to ?? ''
+  const yearPicked = from.endsWith('-01-01') && to === `${from.slice(0, 4)}-12-31` ? from.slice(0, 4) : ''
+  const [custom, setCustom] = useState(!!(from || to) && !yearPicked)
+  const picked = custom ? 'custom' : yearPicked
+  const pick = (v) => {
+    if (v === 'custom') { setCustom(true); return }
+    setCustom(false)
+    onChange('date_from', v ? `${v}-01-01` : '')
+    onChange('date_to', v ? `${v}-12-31` : '')
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <select className="select" style={CTRL} aria-label="Period" value={picked} onChange={(e) => pick(e.target.value)}>
+        <option value="">All time</option>
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        <option value="custom">Custom dates…</option>
+      </select>
+      {custom && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input type="date" className="input" style={{ ...CTRL, minWidth: 0 }} aria-label="From date"
+            value={from} onChange={(e) => onChange('date_from', e.target.value)} />
+          <input type="date" className="input" style={{ ...CTRL, minWidth: 0 }} aria-label="To date"
+            value={to} onChange={(e) => onChange('date_to', e.target.value)} />
+        </div>
+      )}
+    </div>
+  )
 }
 
 /* ── Answer rendering ───────────────────────────────────────────────── */
@@ -640,6 +718,10 @@ export default function Reports() {
     return [...by.entries()].map(([stroke, evs]) => ({ stroke, events: evs }))
   }, [events])
   const lookups = { countries, eventGroups, championships, classifications, subClasses }
+  // Season years for the Period filter, newest first, from the meets we hold
+  const years = useMemo(() => [...new Set(
+    championships.map((c) => (c.date || '').slice(0, 4)).filter(Boolean),
+  )].sort().reverse(), [championships])
 
   const step = result ? 2 : section ? 1 : 0
 
@@ -679,11 +761,22 @@ export default function Reports() {
       else if (f.type === 'country') parts.push(v)
       else if (f.type === 'barrier') parts.push(`Under ${v}`)
       else if (f.type === 'limit') parts.push(`Top ${v}`)
+      else if (f.type === 'championship') { const c = championships.find((x) => String(x.id) === v); if (c) parts.push(c.name) }
+      else if (f.key === 'age_max') parts.push(values.age_min ? `Ages ${values.age_min}–${v}` : `U${v}`)
+      else if (f.key === 'age_min') { if (!values.age_max) parts.push(`Age ${v}+`) }
+      else if (f.key === 'date_from') {
+        const sameYear = v.endsWith('-01-01') && values.date_to === `${v.slice(0, 4)}-12-31`
+        parts.push(sameYear ? v.slice(0, 4) : `from ${formatDate(v)}`)
+      } else if (f.key === 'date_to') {
+        const from = values.date_from || ''
+        const sameYear = from.endsWith('-01-01') && v === `${from.slice(0, 4)}-12-31`
+        if (!sameYear) parts.push(`to ${formatDate(v)}`)
+      }
       else if (f.type === 'classification') { const c = classifications.find((x) => String(x.id) === v); if (c) parts.push(c.name) }
       else if (f.type === 'sub_classification') { const c = subClasses.find((x) => String(x.id) === v); if (c) parts.push(c.name) }
     }
     return parts.join(' · ')
-  }, [report, values, events, classifications, subClasses])
+  }, [report, values, events, classifications, subClasses, championships])
 
   if (sections === null) return <Loading label="Loading report catalogue" />
 
@@ -748,15 +841,18 @@ export default function Reports() {
 
           {report && (
             <div style={{ border: '1px solid var(--color-divider)', padding: '18px 18px 20px' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--color-neutral-700)' }}>
-                {section.title} / {report.title}
+              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>
+                {section.title}
               </div>
+              <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, margin: '2px 0 0' }}>{report.title}</h2>
               <p style={{ margin: '4px 0 16px', color: 'var(--color-neutral-700)', fontSize: 14 }}>{report.desc}</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '14px 18px' }}>
-                {report.filters.map((f) => (
-                  <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--color-neutral-700)' }}>
+                {collapsePairs(report.filters).map((f) => (
+                  <label key={`${report.id}:${f.key}`} style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--color-neutral-700)' }}>
                     <span>{f.label}{f.required && <span style={{ color: 'var(--color-accent-800)' }}> *</span>}</span>
-                    <FilterInput f={f} value={values[f.key] ?? ''} onChange={setValue} lookups={lookups} />
+                    {f.type === 'age_group' ? <AgeGroupFilter values={values} onChange={setValue} />
+                      : f.type === 'period' ? <PeriodFilter values={values} onChange={setValue} years={years} />
+                        : <FilterInput f={f} value={values[f.key] ?? ''} onChange={setValue} lookups={lookups} />}
                   </label>
                 ))}
               </div>
@@ -796,9 +892,12 @@ export default function Reports() {
             </button>
           </div>
 
-          <div style={{ marginBottom: 12 }}>
-            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 24, margin: 0 }}>{report.title}</h2>
-            {filterSummary && <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-neutral-700)' }}>{filterSummary}</div>}
+          <div style={{ marginBottom: 12, borderLeft: '3px solid var(--color-accent-800)', paddingLeft: 12 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>
+              {section?.title} report
+            </div>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 24, margin: '2px 0 0' }}>{report.title}</h2>
+            {filterSummary && <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-neutral-700)', marginTop: 2 }}>{filterSummary}</div>}
           </div>
 
           {result.rows.length === 0 ? (

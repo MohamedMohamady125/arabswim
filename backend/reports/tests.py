@@ -298,6 +298,34 @@ class CatalogueTests(TestCase):
         self.assertEqual(d['rows'][0]['swimmer'], 'Rami SFAXI')
         self.assertEqual(d['rows'][0]['time'], '49.00')
         self.assertTrue(d['columns'])
+
+    def test_run_without_country_is_arab_only(self):
+        # A foreign guest at a hosted meet never appears unless their country
+        # is picked explicitly: "all countries" means all Arab countries.
+        ger = Country.objects.create(name='Germany', code='GER', region='OTHER')
+        guest = Swimmer.objects.create(name='Max WEBER', sex='M', nationality=ger)
+        Result.objects.create(
+            swimmer=guest, championship=self.meet, event=self.event,
+            round_type='Finals', time_centiseconds=4800, fina_points=900,
+            team='SGF', age_at_competition=22)
+        base = f'/api/v1/reports/run/ranking/fastest_in_event/?event={self.event.id}'
+        names = [r['swimmer'] for r in self.client.get(base).json()['rows']]
+        self.assertNotIn('Max WEBER', names)
+        with_country = self.client.get(base + '&country=GER').json()['rows']
+        self.assertEqual([r['swimmer'] for r in with_country], ['Max WEBER'])
+
+    def test_run_medals_without_country_is_arab_only(self):
+        ger = Country.objects.create(name='Germany', code='GER', region='OTHER')
+        guest = Swimmer.objects.create(name='Max WEBER', sex='M', nationality=ger)
+        r = Result.objects.create(
+            swimmer=guest, championship=self.meet, event=self.event,
+            round_type='Finals', time_centiseconds=4800, fina_points=900,
+            team='SGF', age_at_competition=22)
+        Medal.objects.create(swimmer=guest, championship=self.meet,
+                             event=self.event, medal_type='BRONZE',
+                             result=r, nationality=ger)
+        d = self.client.get('/api/v1/reports/run/medals/table_by_country/').json()
+        self.assertNotIn('Germany', [row['country'] for row in d['rows']])
         for key in ('source', 'coverage', 'updated'):
             self.assertIn(key, d['meta'])
         self.assertEqual(d['meta']['updated'], '2026-06-01')

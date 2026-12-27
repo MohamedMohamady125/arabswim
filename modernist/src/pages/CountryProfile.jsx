@@ -1686,18 +1686,18 @@ function StatisticsTab({ profile, country, topSwimmers, topMedalists, records, m
   )
 
   const recCard4 = ({ label, sub, photo, id, name, line, big, date, bigSize = 30 }) => (
-    <div className="asw-stat3d" style={{ background: 'linear-gradient(145deg, #1b406a 0%, #0e2744 48%, #071628 100%)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 12px 24px -8px rgba(4,13,28,0.65), 0 2px 5px rgba(4,13,28,0.45), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.38)', color: '#fff' }}>
-      <div className="m-hl4-head" style={{ padding: '10px 12px 8px', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+    <div style={{ background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)', borderRadius: 0, overflow: 'hidden' }}>
+      <div className="m-hl4-head" style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--color-divider)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 4, height: 14, background: 'rgba(255,255,255,0.8)', borderRadius: 0, flexShrink: 0 }} />
-          <span className="m-hl4-label" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>{label}</span>
-          <span className="m-hl4-va" style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', fontWeight: 700, marginLeft: 'auto', whiteSpace: 'nowrap' }}>View All</span>
+          <span style={{ width: 4, height: 14, background: 'var(--color-accent-800)', borderRadius: 0, flexShrink: 0 }} />
+          <span className="m-hl4-label" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>{label}</span>
+          <span className="m-hl4-va" style={{ fontSize: 9, color: 'var(--color-neutral-700)', fontWeight: 700, marginLeft: 'auto', whiteSpace: 'nowrap' }}>View All</span>
         </div>
-        <div className="m-hl4-sub" style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.7)', marginTop: 3, paddingLeft: 12 }}>{sub}</div>
+        <div className="m-hl4-sub" style={{ fontSize: 9.5, color: 'var(--color-neutral-700)', marginTop: 3, paddingLeft: 12 }}>{sub}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'stretch', minHeight: 130 }}>
         {/* Photo panel */}
-        <div className="m-hl4-photo" style={{ width: 100, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, color: 'rgba(255,255,255,0.35)', flexShrink: 0, overflow: 'hidden' }}>
+        <div className="m-hl4-photo" style={{ width: 100, background: 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, flexShrink: 0, overflow: 'hidden' }}>
           {photo
             ? <Pic kind="person" w={160} src={photo} />
             : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 32 }}>{nameInitials(name)}</span>}
@@ -1706,15 +1706,15 @@ function StatisticsTab({ profile, country, topSwimmers, topMedalists, records, m
         <div className="m-hl4-info" style={{ padding: '12px 12px', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}>
             <Flag code={country.code} />
-            <span className="m-hl4-name" style={{ fontWeight: 800, fontSize: 13, color: '#fff', lineHeight: 1.2, overflowWrap: 'anywhere', minWidth: 0 }}>
+            <span className="m-hl4-name" style={{ fontWeight: 800, fontSize: 13, lineHeight: 1.2, overflowWrap: 'anywhere', minWidth: 0 }}>
               <SwimmerLink id={id} name={name} />
             </span>
           </div>
-          {line && <div className="m-hl4-line" style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', marginBottom: 6 }}>{line}</div>}
-          <div className="asw-num m-hl4-big" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: bigSize, color: '#fff', letterSpacing: '-0.02em', lineHeight: 1 }}>
+          {line && <div className="m-hl4-line" style={{ fontSize: 11, color: 'var(--color-neutral-700)', marginBottom: 6 }}>{line}</div>}
+          <div className="asw-num m-hl4-big" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: bigSize, color: 'var(--color-accent-800)', letterSpacing: '-0.02em', lineHeight: 1 }}>
             {big}
           </div>
-          {date && <div className="m-hl4-date" style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>{formatDate(date)}</div>}
+          {date && <div className="m-hl4-date" style={{ fontSize: 11, color: 'var(--color-neutral-700)', marginTop: 5 }}>{formatDate(date)}</div>}
         </div>
       </div>
     </div>
@@ -2423,7 +2423,7 @@ export default function CountryProfile({ arabFed = false }) {
                     </div>
                     <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ fontSize: 12, color: 'var(--color-neutral-700)', fontWeight: 700 }}>{usDate(a.published_at || a.created_at)}</div>
-                      <div dir={rtlOf(a.title) ? 'rtl' : 'ltr'} style={{ fontFamily: rtlOf(a.title) ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)', fontWeight: rtlOf(a.title) ? 700 : 800, fontSize: rtlOf(a.title) ? 20 : 19, lineHeight: 1.25, letterSpacing: rtlOf(a.title) ? 0 : '-0.015em', color: 'var(--color-accent-800)' }}>{a.title}</div>
+                      <div dir={rtlOf(a.title) ? 'rtl' : 'ltr'} className="ov-news-big-title" style={{ fontFamily: rtlOf(a.title) ? "'Al-Jazeera', 'Helvetica Neue', Arial, sans-serif" : 'var(--font-heading)', fontWeight: rtlOf(a.title) ? 700 : 800, fontSize: rtlOf(a.title) ? 20 : 19, lineHeight: 1.25, letterSpacing: rtlOf(a.title) ? 0 : '-0.015em', color: 'var(--color-accent-800)' }}>{a.title}</div>
                       <div dir={rtlOf(a.body) ? 'rtl' : 'ltr'} style={{ fontSize: 13, color: 'var(--color-neutral-700)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{(a.body || '').replace(/<[^>]+>/g, '').slice(0, 140)}{(a.body || '').length > 140 ? '…' : ''}</div>
                     </div>
                   </Link>

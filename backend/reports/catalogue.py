@@ -123,6 +123,8 @@ def _r_records_standing(request):
         qs = qs.filter(result__championship__classification_id=_int_param(p, 'classification'))
     if _int_param(p, 'sub_classification') is not None:
         qs = qs.filter(result__championship__sub_classification_id=_int_param(p, 'sub_classification'))
+    if _int_param(p, 'championship') is not None:
+        qs = qs.filter(result__championship_id=_int_param(p, 'championship'))
     if p.get('pool'):
         qs = qs.filter(pool=p['pool'])
     if _int_param(p, 'event') is not None:
@@ -387,6 +389,7 @@ F_EVENT = F_('event', 'Event', 'event')
 F_POOL = F_('pool', 'Course', 'pool')
 F_GENDER = F_('gender', 'Gender', 'gender')
 F_COUNTRY = F_('country', 'Country', 'country')
+F_CHAMPIONSHIP = F_('championship', 'Championship', 'championship')
 F_LIMIT = F_('limit', 'Show', 'limit')
 F_DATE_FROM = F_('date_from', 'From', 'date')
 F_DATE_TO = F_('date_to', 'To', 'date')
@@ -431,6 +434,7 @@ REPORTS = [
      'title': 'Fastest performances in an event',
      'desc': 'Rank every swim in one event from fastest to slowest.',
      'filters': [dict(F_EVENT, required=True), F_POOL, F_GENDER, F_COUNTRY,
+                 F_CHAMPIONSHIP,
                  F_AGE_MIN, F_AGE_MAX, F_DATE_FROM, F_DATE_TO,
                  F_('best_per_swimmer', 'One row per swimmer', 'bool'),
                  F_LIMIT,
@@ -442,38 +446,38 @@ REPORTS = [
      'desc': 'The record that was current on a given date, per event and level.',
      'filters': [F_('as_of', 'As of date', 'date'),
                  F_('record_type', 'Level', 'record_type'), F_POOL, F_GENDER,
-                 F_EVENT, F_COUNTRY, F_LIMIT,
+                 F_EVENT, F_COUNTRY, F_CHAMPIONSHIP, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_records_standing},
 
     {'section': 'medals', 'id': 'most_decorated', 'render': 'table',
      'title': 'Most decorated swimmers',
      'desc': 'Swimmers ranked by golds, then silvers, then bronzes.',
-     'filters': [F_COUNTRY, F_GENDER, F_POOL, F_EVENT, F_DATE_FROM, F_DATE_TO,
-                 F_LIMIT,
+     'filters': [F_COUNTRY, F_GENDER, F_POOL, F_EVENT, F_CHAMPIONSHIP,
+                 F_DATE_FROM, F_DATE_TO, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_medals_decorated},
 
     {'section': 'medals', 'id': 'table_by_country', 'render': 'table',
      'title': 'Medal table by country',
      'desc': 'Gold / silver / bronze tally grouped by represented country.',
-     'filters': [F_GENDER, F_POOL, F_EVENT, F_DATE_FROM, F_DATE_TO, F_LIMIT,
+     'filters': [F_GENDER, F_POOL, F_EVENT, F_CHAMPIONSHIP,
+                 F_DATE_FROM, F_DATE_TO, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_medals_country},
 
     {'section': 'participation', 'id': 'championship_recap', 'render': 'table',
      'title': 'Championship recap',
      'desc': 'Per-country participation for one championship.',
-     'filters': [dict(F_('championship', 'Championship', 'championship'),
-                      required=True), F_GENDER, F_LIMIT,
+     'filters': [dict(F_CHAMPIONSHIP, required=True), F_GENDER, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_participation_recap},
 
     {'section': 'age', 'id': 'youngest_oldest', 'render': 'table',
      'title': 'Youngest and oldest competitors',
      'desc': 'The youngest and oldest swimmers in the selection.',
-     'filters': [F_GENDER, F_COUNTRY, F_EVENT, F_POOL, F_DATE_FROM, F_DATE_TO,
-                 F_LIMIT,
+     'filters': [F_GENDER, F_COUNTRY, F_EVENT, F_POOL, F_CHAMPIONSHIP,
+                 F_DATE_FROM, F_DATE_TO, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_age_extremes},
 
@@ -481,7 +485,7 @@ REPORTS = [
      'title': 'Season-best progression',
      'desc': "One swimmer's fastest time each year in one event.",
      'filters': [dict(F_('swimmer', 'Swimmer', 'swimmer'), required=True),
-                 dict(F_EVENT, required=True), F_POOL,
+                 dict(F_EVENT, required=True), F_POOL, F_GENDER, F_CHAMPIONSHIP,
                  *F_CLASS_PAIR],
      'runner': _r_performance_season_best},
 
@@ -489,7 +493,7 @@ REPORTS = [
      'title': 'Swimmer profile',
      'desc': 'Every event a swimmer has raced, with their best time in each.',
      'filters': [dict(F_('swimmer', 'Swimmer', 'swimmer'), required=True),
-                 F_POOL,
+                 F_POOL, F_CHAMPIONSHIP,
                  *F_CLASS_PAIR],
      'runner': _r_swimmers_profile},
 
@@ -497,7 +501,7 @@ REPORTS = [
      'title': 'Most swims under a time barrier',
      'desc': 'Who has gone under a target time the most times.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_DATE_FROM, F_DATE_TO, F_LIMIT,
+                 F_COUNTRY, F_CHAMPIONSHIP, F_DATE_FROM, F_DATE_TO, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_most_under_barrier},
 
@@ -505,7 +509,7 @@ REPORTS = [
      'title': 'Most recent swim under a time barrier',
      'desc': 'The latest swims to break a target time.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_LIMIT,
+                 F_COUNTRY, F_CHAMPIONSHIP, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_last_under_barrier},
 
@@ -513,7 +517,7 @@ REPORTS = [
      'title': 'First swimmer under a time barrier',
      'desc': 'The first time each swimmer broke a target time.',
      'filters': [dict(F_EVENT, required=True), F_BARRIER, F_POOL, F_GENDER,
-                 F_COUNTRY, F_LIMIT,
+                 F_COUNTRY, F_CHAMPIONSHIP, F_LIMIT,
                  *F_CLASS_PAIR],
      'runner': _r_first_under_barrier},
 ]

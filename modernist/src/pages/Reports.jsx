@@ -893,7 +893,7 @@ export default function Reports() {
             </button>
           </div>
 
-          <div style={{ marginBottom: 12, borderLeft: '3px solid var(--color-accent-800)', paddingLeft: 12 }}>
+          <div style={{ marginBottom: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-accent-800)' }}>
               {section?.title} report
             </div>

@@ -152,7 +152,7 @@ function FilterInput({ f, value, onChange, lookups }) {
         <select className="select" style={CTRL} aria-label={f.label} value={value} onChange={(e) => set(e.target.value)}>
           <option value="">{f.required ? 'Choose a championship…' : 'All championships'}</option>
           {lookups.championships.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}{c.date ? ` — ${c.date.slice(0, 4)}` : ''}</option>
+            <option key={c.id} value={c.id}>{c.name}{c.date ? ` — ${c.date.slice(-4)}` : ''}</option>
           ))}
         </select>
       )
@@ -719,8 +719,9 @@ export default function Reports() {
   }, [events])
   const lookups = { countries, eventGroups, championships, classifications, subClasses }
   // Season years for the Period filter, newest first, from the meets we hold
+  // (the championships API formats dates DD/MM/YYYY, so the year is the tail)
   const years = useMemo(() => [...new Set(
-    championships.map((c) => (c.date || '').slice(0, 4)).filter(Boolean),
+    championships.map((c) => (c.date || '').slice(-4)).filter((y) => /^\d{4}$/.test(y)),
   )].sort().reverse(), [championships])
 
   const step = result ? 2 : section ? 1 : 0

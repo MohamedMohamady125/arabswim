@@ -15,6 +15,8 @@ import { nameInitials } from '../../utils'
 const STATUS = { DRAFT: 'Draft — not public yet', OPEN: 'Open — people can vote', CLOSED: 'Closed' }
 const GENDERS = [{ value: 'MEN', label: 'Men' }, { value: 'WOMEN', label: 'Women' }, { value: 'GIRLS', label: 'Girls' }, { value: 'BOYS', label: 'Boys' }]
 const GENDER_LABEL = { MEN: 'Men', WOMEN: 'Women', GIRLS: 'Girls', BOYS: 'Boys' }
+// next year down to 2000: awards can be prepared ahead and backfilled
+const YEARS = Array.from({ length: new Date().getFullYear() + 1 - 1999 }, (_, i) => new Date().getFullYear() + 1 - i)
 const linkOf = (p) => `${window.location.origin}/vote/${p.slug}`
 const toLocal = (iso) => {
   if (!iso) return ''
@@ -26,7 +28,9 @@ const errText = (e, fallback) => e.response?.data?.error || Object.values(e.resp
 /** Admin: the ArabSwim Awards votes — create one, add nominees, share its link, announce the winner. */
 export default function AwardVotes({ onAnnounced }) {
   const [polls, setPolls] = useState(null)
-  const [form, setForm] = useState({ title: '', year: String(new Date().getFullYear()), gender: 'MEN', age_category: '' })
+  // The year is picked first, on purpose: it starts empty so every new vote
+  // begins with a deliberate year choice instead of inheriting a default.
+  const [form, setForm] = useState({ title: '', year: '', gender: 'MEN', age_category: '' })
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState(null) // poll getting a nominee
   const [editing, setEditing] = useState(null) // poll being edited
@@ -79,10 +83,13 @@ export default function AwardVotes({ onAnnounced }) {
     <section className="rule-b awv">
       <div className="kicker">Voting</div>
       <form onSubmit={add} className="awv-new">
+        <select className="select" aria-label="Year" value={form.year}
+          onChange={(e) => setForm({ ...form, year: e.target.value })} style={{ flex: '0 1 130px', minWidth: 0 }}>
+          <option value="">Year first…</option>
+          {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
         <input className="input" aria-label="Award name" placeholder="New vote — award name, e.g. Swimmer of the Year"
           value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} style={{ flex: '3 1 260px', minWidth: 0 }} />
-        <input className="input" type="number" inputMode="numeric" aria-label="Year" placeholder="Year"
-          value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} style={{ flex: '0 1 100px', minWidth: 0 }} />
         <label className="awv-field" style={{ flex: '1 1 220px', minWidth: 0 }}>
           <span>Gender</span>
           <Seg options={GENDERS} value={form.gender} onChange={(v) => setForm({ ...form, gender: v })} />

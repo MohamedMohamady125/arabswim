@@ -305,7 +305,20 @@ def _r_swimmers_profile(request):
                      'fina': r.fina_points, 'age': r.age_at_competition,
                      'meet': r.championship.name, 'date': r.championship.date})
     cols = [C_EVENT, C_TIME, C_FINA, C_AGE, C_MEET, C_DATE]
-    return rows, cols, _meta_results(qs)
+    meta = _meta_results(qs)
+    # the answer renders as a summary card, so it carries who the swimmer is
+    if sid is not None:
+        from swimmers.models import Swimmer
+        s = Swimmer.objects.select_related('nationality').filter(pk=sid).first()
+        if s:
+            meta['swimmer'] = {
+                'id': s.id, 'name': s.name, 'sex': s.sex, 'club': s.club,
+                'birth_year': s.birth_year or (s.date_of_birth.year if s.date_of_birth else None),
+                'country': s.nationality.name if s.nationality else None,
+                'country_code': s.nationality.code if s.nationality else None,
+                'photo': s.photo.url if s.photo else None,
+            }
+    return rows, cols, meta
 
 
 def _barrier_qs(request):

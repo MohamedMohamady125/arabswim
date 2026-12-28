@@ -4,6 +4,7 @@ import { Trash2, Plus, Pencil } from 'lucide-react'
 import { getInductees, createInductee, updateInductee, deleteInductee, getOpenPolls,
   getAwardArchive, createAwardArchive, updateAwardArchive, deleteAwardArchive } from '../api/fame'
 import { searchSwimmers } from '../api/swimmers'
+import { getCountries } from '../api/core'
 import Flag from '../components/Flag'
 import { PageHead, notify, Empty, Seg, FilterBar, Skeleton, Modal } from '../components/ui'
 import { CropUpload } from '../components/ImageCropper'
@@ -21,6 +22,11 @@ const CATEGORIES = [
   { value: 'OLYMPIAN', label: 'Olympians' },
   { value: 'ARAB_WINNER', label: 'Arabswim Awards' },
 ]
+
+// next year down to 2000: a year is always picked first, never typed blind
+const YEARS = Array.from({ length: new Date().getFullYear() + 1 - 1999 }, (_, i) => new Date().getFullYear() + 1 - i)
+// site-wide age convention: U<n> means n and under; Custom covers anything else
+const AGE_CATS = ['Open', 'U18', 'U16', 'U14', 'U12', 'U10']
 
 export default function HallOfFame() {
   const { isAdmin } = useAuth()
@@ -275,7 +281,7 @@ export default function HallOfFame() {
         </div>
       )}
       {editing && <EditInductee inductee={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
-      {archiveEdit && <ArchivePostModal post={archiveEdit} defaultYear={activeYear} onClose={() => setArchiveEdit(null)} onSaved={() => { setArchiveEdit(null); loadArchive() }} />}
+      {archiveEdit && <ArchivePostModal post={archiveEdit} defaultYear={activeYear} onClose={() => setArchiveEdit(null)} onSaved={() => { setArchiveEdit(null); loadArchive(); load() }} />}
     </div>
   )
 }
@@ -283,13 +289,17 @@ export default function HallOfFame() {
 function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
   const isEdit = !!post.id
   const [f, setF] = useState({
-    year: String(post.year || defaultYear || new Date().getFullYear()),
+    // the year starts empty on a new post: it is always picked first, deliberately
+    year: String(post.year || defaultYear || ''),
     title: post.title || '', body: post.body || '',
   })
   const [pdf, setPdf] = useState(null)
   const [cover, setCover] = useState(null)
+  // winners of that year: rows of age category (preset or custom) + several swimmers
+  const [winners, setWinners] = useState([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const setRow = (i, patch) => setWinners((w) => w.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const save = async (e) => {
     e.preventDefault()
     if (!f.title.trim() || !f.year || saving) return
@@ -303,6 +313,21 @@ function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
       if (cover) fd.append('cover', cover)
       if (isEdit) await updateAwardArchive(post.id, fd)
       else await createAwardArchive(fd)
+      // every picked winner becomes an Arabswim Awards inductee of that year,
+      // so the winners grid under the post fills itself
+      let failed = 0
+      for (const row of winners) {
+        const label = (row.cat === 'CUSTOM' ? row.custom.trim() : row.cat) || ''
+        for (const s of row.swimmers) {
+          try {
+            await createInductee({
+              swimmer: s.id, name: s.name, country: s.nationality, category: 'ARAB_WINNER',
+              inducted_year: f.year, achievements: label,
+            })
+          } catch { failed += 1 }
+        }
+      }
+      if (failed) notify(`${failed} winner${failed === 1 ? '' : 's'} could not be added`, 'error')
       onSaved()
     } catch (e2) {
       setError(e2.response?.data?.error || Object.values(e2.response?.data || {}).flat().join(' ') || 'Could not save the post.')
@@ -311,9 +336,12 @@ function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
   return (
     <Modal title={isEdit ? `Edit ${post.year} award post` : 'Add a past award year'} onClose={onClose} width={520}>
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12 }}>
           <label className="awv-field"><span>Year</span>
-            <input className="input" type="number" inputMode="numeric" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>
+            <select className="select" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })}>
+              <option value="">Year first…</option>
+              {YEARS.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+            </select></label>
           <label className="awv-field"><span>Title</span>
             <input className="input" autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Arabswim Awards 2022" /></label>
         </div>
@@ -324,6 +352,29 @@ function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
         {isEdit && post.pdf_url && !pdf && <a href={mediaUrl(post.pdf_url)} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Current PDF →</a>}
         <div className="awv-field"><span>Cover image (optional)</span>
           <CropUpload key={post.id || 'new'} kind="cover" current={post.cover_url} onChange={setCover} /></div>
+        <div className="awv-field">
+          <span>Winners of {f.year || 'that year'} — each is added to the Awards hall</span>
+          {winners.map((row, i) => (
+            <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap', border: '1px solid var(--color-divider)', padding: 10, marginBottom: 8 }}>
+              <select className="select" aria-label="Age category" value={row.cat} style={{ flex: '0 0 130px' }}
+                onChange={(e) => setRow(i, { cat: e.target.value })}>
+                {AGE_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
+                <option value="CUSTOM">Custom…</option>
+              </select>
+              {row.cat === 'CUSTOM' && (
+                <input className="input" aria-label="Custom category" placeholder="Category, e.g. Best Coach"
+                  value={row.custom} onChange={(e) => setRow(i, { custom: e.target.value })} style={{ flex: '1 1 160px', minWidth: 0 }} />
+              )}
+              <SwimmerMultiPick picked={row.swimmers} onChange={(list) => setRow(i, { swimmers: list })} />
+              <button type="button" className="btn btn-ghost" aria-label="Remove this category row"
+                onClick={() => setWinners((w) => w.filter((_, j) => j !== i))}><Trash2 size={13} /></button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}
+            onClick={() => setWinners((w) => [...w, { cat: 'Open', custom: '', swimmers: [] }])}>
+            <Plus size={14} /> Add a category of winners
+          </button>
+        </div>
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--asw-slow)' }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
@@ -336,6 +387,7 @@ function ArchivePostModal({ post, defaultYear, onClose, onSaved }) {
 
 // Admin-only: change the year, the text and the photo of someone already in the hall.
 function EditInductee({ inductee, onClose, onSaved }) {
+  const [name, setName] = useState(inductee.name || '')
   const [year, setYear] = useState(inductee.inducted_year || '')
   const [era, setEra] = useState(inductee.era || '')
   const [achievements, setAchievements] = useState(inductee.achievements || '')
@@ -348,6 +400,7 @@ function EditInductee({ inductee, onClose, onSaved }) {
     setSaving(true); setError('')
     try {
       const fd = new FormData()
+      if (name.trim()) fd.append('name', name.trim())
       fd.append('inducted_year', year || '')
       fd.append('era', era.trim())
       fd.append('achievements', achievements.trim())
@@ -362,6 +415,8 @@ function EditInductee({ inductee, onClose, onSaved }) {
   return (
     <Modal title={`Edit ${inductee.name}`} onClose={onClose} width={480}>
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label style={lbl}><span>Name</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <label style={lbl}><span>Year</span>
             <input className="input" type="number" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} /></label>
@@ -382,87 +437,120 @@ function EditInductee({ inductee, onClose, onSaved }) {
   )
 }
 
-// Admin-only: search a swimmer, pick a category, add them to the Hall of Fame.
+/* Admin: one news-style form — fill out who they are and their story, and the
+   card appears in the hall, exactly like composing a news post. A database
+   swimmer link is optional: legends often predate the results database. */
 function AddInductee({ category, onAdded }) {
+  const [open, setOpen] = useState(false)
+  const catLabel = CATEGORIES.find((c) => c.value === category)?.label
+  return (
+    <div className="rule-b" style={{ padding: '12px 32px', display: 'flex', justifyContent: 'flex-end' }}>
+      <button type="button" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setOpen(true)}>
+        <Plus size={14} /> Add to {catLabel}
+      </button>
+      {open && (
+        <InducteeForm category={category} onClose={() => setOpen(false)}
+          onSaved={() => { setOpen(false); onAdded(); notify(`Added to ${catLabel}`, 'success') }} />
+      )}
+    </div>
+  )
+}
+
+function InducteeForm({ category, onClose, onSaved }) {
+  const catLabel = CATEGORIES.find((c) => c.value === category)?.label
+  const isAwards = category === 'ARAB_WINNER'
+  const [f, setF] = useState({ year: '', name: '', country: '', era: '', story: '' })
+  const [photo, setPhoto] = useState(null)
+  const [countries, setCountries] = useState([])
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
-  const [picked, setPicked] = useState(null)
-  const [achievements, setAchievements] = useState('')
-  const [year, setYear] = useState('')
-  const [photo, setPhoto] = useState(null)
-  const [photoKey, setPhotoKey] = useState(0)
+  const [linked, setLinked] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [added, setAdded] = useState('')
-  const boxRef = useRef(null)
-
-  // switching category keeps the form but the old "added to X" note would lie
-  useEffect(() => { setAdded(''); setError('') }, [category])
 
   useEffect(() => {
-    if (!query.trim() || picked) { setResults([]); return }
+    getCountries()
+      .then((r) => setCountries((Array.isArray(r.data) ? r.data : r.data?.results || [])
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))))
+      .catch(() => {})
+  }, [])
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); return }
     const t = setTimeout(() => {
       searchSwimmers(query.trim())
-        .then((res) => setResults(Array.isArray(res.data) ? res.data : []))
+        .then((r) => setResults(Array.isArray(r.data) ? r.data : []))
         .catch(() => setResults([]))
     }, 300)
     return () => clearTimeout(t)
-  }, [query, picked])
+  }, [query])
 
-  const submit = async (e) => {
+  // picking a swimmer fills the empty fields but never overwrites typed ones
+  const pick = (s) => {
+    setLinked(s); setResults([]); setQuery('')
+    setF((prev) => ({ ...prev, name: prev.name || s.name, country: prev.country || String(s.nationality || '') }))
+  }
+  const save = async (e) => {
     e.preventDefault()
-    if (!picked || saving) return
-    setSaving(true); setError(''); setAdded('')
+    if (!f.name.trim() || !f.country || saving) return
+    setSaving(true); setError('')
     try {
       await createInductee({
-        swimmer: picked.id,
-        name: picked.name,
-        country: picked.nationality,
-        category,
-        achievements: achievements.trim(),
-        ...(year ? { inducted_year: year } : {}),
+        name: f.name.trim(), country: f.country, category,
+        era: f.era.trim(), achievements: f.story.trim(),
+        ...(linked ? { swimmer: linked.id } : {}),
+        ...(f.year ? { inducted_year: f.year } : {}),
         ...(photo ? { photo } : {}),
       })
-      setAdded(`${picked.name} added to ${catLabel}`) // Peak-End Rule: confirm the save
-      setPicked(null); setQuery(''); setAchievements(''); setYear(''); setPhoto(null); setPhotoKey((k) => k + 1)
-      onAdded()
-    } catch {
-      setError('Could not add this swimmer. They may already be in the Hall of Fame.')
-    } finally {
-      setSaving(false)
-    }
+      onSaved()
+    } catch (e2) {
+      setError(Object.values(e2.response?.data || {}).flat().join(' ') || 'Could not save. Check the fields and try again.')
+    } finally { setSaving(false) }
   }
 
-  const catLabel = CATEGORIES.find((c) => c.value === category)?.label
-
   return (
-    <div className="rule-b" style={{ padding: '12px 32px' }}>
-      <form onSubmit={submit} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div ref={boxRef} style={{ position: 'relative', flex: '1 1 260px', minWidth: 0 }}>
-          <input
-            className="input"
-            type="search"
-            aria-label={`Search a swimmer to add to ${catLabel}`}
-            style={{ width: '100%' }}
-            placeholder={`Search a swimmer to add to ${catLabel}…`}
-            value={picked ? picked.name : query}
-            onChange={(e) => { setPicked(null); setQuery(e.target.value) }}
-          />
-          {results.length > 0 && !picked && (
-            <div style={{
-              position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
-              background: 'var(--color-surface, #fff)', border: '1px solid var(--color-neutral-200)',
-              borderRadius: 0, maxHeight: 260, overflowY: 'auto', border: '1px solid var(--color-divider)',
-            }}>
+    <Modal title={`Add to ${catLabel}`} onClose={onClose} width={560}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Jakob's Law: same compose flow as a news post — year first, then who, then the story */}
+        <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12 }}>
+          <label className="awv-field"><span>{isAwards ? 'Award year' : 'Year (Class of…)'}</span>
+            <select className="select" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })}>
+              <option value="">{isAwards ? 'Year first…' : 'No year'}</option>
+              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select></label>
+          <label className="awv-field"><span>Name</span>
+            <input className="input" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Given name SURNAME" /></label>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <label className="awv-field"><span>Country</span>
+            <select className="select" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}>
+              <option value="">Choose a country…</option>
+              {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>
+          <label className="awv-field"><span>Era (optional)</span>
+            <input className="input" value={f.era} onChange={(e) => setF({ ...f, era: e.target.value })} placeholder="e.g. 1990s" /></label>
+        </div>
+        <label className="awv-field"><span>{isAwards ? 'Award (shown on the card)' : 'Their story (shown on the card)'}</span>
+          <textarea className="input" rows={5} value={f.story} onChange={(e) => setF({ ...f, story: e.target.value })}
+            placeholder={isAwards ? 'e.g. Male Swimmer of the Year' : 'Career, titles, records — why they belong in the hall.'}
+            style={{ resize: 'vertical', lineHeight: 1.6 }} /></label>
+        <div className="awv-field"><span>Photo (optional — a linked swimmer’s profile photo is used otherwise)</span>
+          <CropUpload kind="person" onChange={setPhoto} /></div>
+        <div className="awv-field" style={{ position: 'relative' }}>
+          <span>Link a swimmer profile (optional — adds the “Results, records and medals” button)</span>
+          {linked ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--color-divider)', padding: '6px 10px' }}>
+              <Flag code={linked.nationality_detail?.code} name={linked.nationality_detail?.name} />
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{linked.name}</span>
+              <button type="button" className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setLinked(null)}>Unlink</button>
+            </div>
+          ) : (
+            <input className="input" type="search" placeholder="Search the database…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          )}
+          {results.length > 0 && !linked && (
+            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: 'var(--color-surface, #fff)', border: '1px solid var(--color-divider)', maxHeight: 240, overflowY: 'auto' }}>
               {results.map((s) => (
-                <button
-                  type="button"
-                  key={s.id}
-                  onClick={() => { setPicked(s); setResults([]) }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', cursor: 'pointer', fontSize: 14, width: '100%', minHeight: 36, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-neutral-100, var(--color-neutral-200))' }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
-                >
+                <button type="button" key={s.id} onClick={() => pick(s)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', cursor: 'pointer', fontSize: 14, width: '100%', minHeight: 36, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left' }}>
                   <Flag code={s.nationality_detail?.code} name={s.nationality_detail?.name} />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                 </button>
@@ -470,22 +558,61 @@ function AddInductee({ category, onAdded }) {
             </div>
           )}
         </div>
-        <input className="input" type="number" inputMode="numeric" aria-label="Year inducted" style={{ flex: '0 1 110px', minWidth: 0 }}
-          placeholder="Year" value={year} onChange={(e) => setYear(e.target.value)} />
-        <input className="input" aria-label="Achievements (optional)" style={{ flex: '2 1 240px', minWidth: 0 }}
-          placeholder={category === 'ARAB_WINNER' ? 'Award name, e.g. Male Swimmer of the Year' : 'Achievements (optional)'} value={achievements}
-          onChange={(e) => setAchievements(e.target.value)} />
-        {/* the swimmer's profile photo is used unless another one is chosen here */}
-        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-          <CropUpload key={photoKey} kind="person" ariaLabel="Photo (optional)" onChange={setPhoto} />
+        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--asw-slow)' }}>{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={!f.name.trim() || !f.country || saving}>
+            {saving ? 'Saving…' : `Add to ${catLabel}`}
+          </button>
         </div>
-        <button className="btn btn-primary" type="submit" disabled={!picked || saving}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Plus size={14} /> {saving ? 'Adding…' : `Add to ${catLabel}`}
-        </button>
       </form>
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: 13, color: 'var(--color-danger, var(--asw-slow))' }}>{error}</div>}
-      {added && !error && <div role="status" style={{ marginTop: 6, fontSize: 13, color: 'var(--asw-fast)' }}>{added} ✓</div>}
+    </Modal>
+  )
+}
+
+/* Several swimmers for one category: search, pick, picked ones sit as removable chips. */
+function SwimmerMultiPick({ picked, onChange }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState([])
+  useEffect(() => {
+    if (!q.trim()) { setResults([]); return }
+    const t = setTimeout(() => {
+      searchSwimmers(q.trim())
+        .then((r) => setResults(Array.isArray(r.data) ? r.data : []))
+        .catch(() => setResults([]))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q])
+  const add = (s) => {
+    if (!picked.some((p) => p.id === s.id)) onChange([...picked, s])
+    setQ(''); setResults([])
+  }
+  return (
+    <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
+      {picked.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+          {picked.map((s) => (
+            <span key={s.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, border: '1px solid var(--color-divider)', padding: '3px 8px' }}>
+              {s.name}
+              <button type="button" aria-label={`Remove ${s.name}`} onClick={() => onChange(picked.filter((p) => p.id !== s.id))}
+                style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0, lineHeight: 1, font: 'inherit' }}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <input className="input" type="search" aria-label="Search swimmers to add as winners"
+        placeholder="Add winners — search swimmers…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%' }} />
+      {results.length > 0 && (
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: 'var(--color-surface, #fff)', border: '1px solid var(--color-divider)', maxHeight: 240, overflowY: 'auto' }}>
+          {results.map((s) => (
+            <button type="button" key={s.id} onClick={() => add(s)}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', cursor: 'pointer', fontSize: 14, width: '100%', minHeight: 36, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left' }}>
+              <Flag code={s.nationality_detail?.code} name={s.nationality_detail?.name} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

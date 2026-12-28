@@ -9,6 +9,7 @@ import { getChampionships, getClassifications, getSubClassifications } from '../
 import { getCountries, getEvents } from '../api/core'
 import { searchSwimmers } from '../api/swimmers'
 import Flag from '../components/Flag'
+import Pic from '../components/Pic'
 import { PageHead, Loading, Empty, Stepper, Seg } from '../components/ui'
 import { formatDate, poolLabel, MONTHS_FULL } from '../utils'
 
@@ -314,6 +315,79 @@ function Cell({ row, col, dark }) {
       style={col.align === 'time' ? { fontWeight: 700, color: dark ? '#fff' : undefined } : undefined}>
       {cellValue(row, col)}
     </span>
+  )
+}
+
+/* Swimmers → profile answers render as one summary card — who the swimmer is,
+   the headline numbers, then a best-time tile per event — not a bare table. */
+function SwimmerProfileCard({ rows, meta }) {
+  const s = meta?.swimmer || {}
+  const best = rows.reduce((acc, r) => (r.fina && (!acc || r.fina > (acc.fina || 0)) ? r : acc), null)
+  const initials = (s.name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  const chips = [
+    s.sex === 'M' ? 'Men' : s.sex === 'F' ? 'Women' : null,
+    s.birth_year ? `Born ${s.birth_year}` : null,
+    s.club || null,
+  ].filter(Boolean)
+  const stats = [
+    { label: 'Events swum', value: rows.length },
+    best ? { label: 'Best FINA', value: best.fina, sub: best.event } : null,
+    meta?.coverage ? { label: 'Covered', value: meta.coverage } : null,
+  ].filter(Boolean)
+  return (
+    <div style={{ background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)' }}>
+      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', padding: 20, flexWrap: 'wrap' }}>
+        <div style={{ width: 'clamp(88px, 22vw, 132px)', aspectRatio: '4 / 5', flex: 'none', overflow: 'hidden', background: s.photo ? 'var(--asw-portrait-bg)' : 'var(--color-accent-800)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {s.photo ? <Pic kind="person" w={320} src={s.photo} alt={s.name} /> : (
+            <span aria-hidden="true" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 28, color: '#fff' }}>{initials}</span>
+          )}
+        </div>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(22px, 4vw, 30px)', margin: '2px 0 6px', letterSpacing: '-0.01em' }}>{s.name || 'Swimmer'}</h3>
+          {(s.country || s.country_code) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: 'var(--color-neutral-800)', marginBottom: 8 }}>
+              <Flag code={s.country_code} name={s.country} /> {s.country}
+            </div>
+          )}
+          {chips.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {chips.map((c) => <span key={c} className="tag" style={{ textTransform: 'none' }}>{c}</span>)}
+            </div>
+          )}
+          {s.id && (
+            <Link to={`/swimmers/${s.id}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, marginTop: 6, fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+              Full profile — results, records and medals →
+            </Link>
+          )}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${stats.length}, auto)`, gap: 22, alignItems: 'start', marginLeft: 'auto' }}>
+          {stats.map((st) => (
+            <div key={st.label}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-neutral-700)' }}>{st.label}</div>
+              <div className="asw-num" style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-accent-800)', lineHeight: 1.2 }}>{st.value}</div>
+              {st.sub && <div style={{ fontSize: 12, color: 'var(--color-neutral-700)' }}>{st.sub}</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ borderTop: '1px solid var(--color-divider)', padding: 20 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-neutral-700)', marginBottom: 12 }}>Best time per event</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
+          {rows.map((r) => (
+            <div key={r.event} style={{ border: '1px solid var(--color-divider)', padding: '10px 12px' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-neutral-800)' }}>{r.event}</div>
+              <div className="asw-num" style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.3 }}>{r.time}</div>
+              <div style={{ fontSize: 12, color: 'var(--color-neutral-700)' }}>
+                {r.fina ? `${r.fina} FINA` : ''}{r.fina && r.age ? ' · ' : ''}{r.age ? `age ${r.age}` : ''}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--color-neutral-700)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {r.meet}{r.date ? ` — ${formatDate(r.date)}` : ''}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -909,6 +983,8 @@ export default function Reports() {
               meta={result.meta} filterSummary={filterSummary}
               values={values} events={events}
               countries={countries} classifications={classifications} championships={championships} />
+          ) : report.section === 'swimmers' && report.id === 'profile' ? (
+            <SwimmerProfileCard rows={result.rows} meta={result.meta} />
           ) : (
             <AnswerTable columns={result.columns} rows={result.rows} />
           )}

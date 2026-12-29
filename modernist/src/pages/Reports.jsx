@@ -329,10 +329,10 @@ function SwimmerProfileCard({ rows, meta }) {
     s.birth_year ? `Born ${s.birth_year}` : null,
     s.club || null,
   ].filter(Boolean)
+  // coverage is not repeated here: the provenance line under the card carries it
   const stats = [
     { label: 'Events swum', value: rows.length },
     best ? { label: 'Best FINA', value: best.fina, sub: best.event } : null,
-    meta?.coverage ? { label: 'Covered', value: meta.coverage } : null,
   ].filter(Boolean)
   return (
     <div style={{ background: '#fff', border: '1px solid var(--color-neutral-300)', borderTop: '3px solid var(--color-box-top)' }}>

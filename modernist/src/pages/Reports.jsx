@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BarChart3, Trophy, Medal, Users, Hourglass, TrendingUp,
@@ -596,6 +596,12 @@ function posterColWidth(c) {
 
 function AnswerPoster({ report, rows, columns: allColumns, meta, values, events, countries, classifications, championships }) {
   const canvasRef = useRef(null)
+  const frameRef = useRef(null)  // the flex body the table must fit into
+  const tableRef = useRef(null)
+  // The canvas is a hard 4:5 (540x675, the IG template's 1024x1280). When the
+  // natural table is taller than the space left under the headline, the whole
+  // table scales down to fit; when shorter, it stretches to fill.
+  const [fit, setFit] = useState(1)
   const [downloading, setDownloading] = useState(false)
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
   // Free width the swimmer column really gets: 496px table minus the rank
@@ -620,6 +626,19 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
   // The template carries no context line under the date — start blank,
   // the admin types one only when a poster needs it
   const [contextLine, setContextLine] = useState('')
+
+  // Two passes: content change resets to natural size, then the second pass
+  // measures the unscaled table against the frame and shrinks only if needed.
+  useLayoutEffect(() => { setFit(1) }, [rows, columns, headline, subtitle, asOfLine, contextLine])
+  useLayoutEffect(() => {
+    if (fit !== 1) return
+    const f = frameRef.current
+    const t = tableRef.current
+    if (!f || !t) return
+    const need = t.scrollHeight
+    const avail = f.clientHeight
+    if (need > avail + 1) setFit(Math.max(0.6, avail / need))
+  }, [fit, rows, columns, headline, subtitle, asOfLine, contextLine])
 
   const download = async () => {
     if (!canvasRef.current || downloading) return
@@ -665,6 +684,9 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
         {/* fixed 540px canvas: the exported file is identical on phone and laptop */}
         <div ref={canvasRef} style={{
           width: 540, minWidth: 540, boxSizing: 'border-box',
+          // the IG template is 4:5 (1024x1280): the canvas is locked to 540x675
+          // so the 2x export is always 1080x1350; the table scales to fit
+          height: 675, overflow: 'hidden', display: 'flex', flexDirection: 'column',
           background: 'linear-gradient(180deg, #f2fafd 0%, #e6f1f7 100%)',
           padding: '16px 20px 30px', textAlign: 'center',
         }}>
@@ -706,7 +728,16 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
               {contextLine}
             </div>
           )}
-          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px', marginTop: 12 }}>
+          {/* flex: 1 frame — few rows stretch to fill the 4:5 canvas, many rows
+              scale the table down so the poster never grows past 675 */}
+          <div ref={frameRef} style={{ flex: 1, marginTop: 12, overflow: 'hidden' }}>
+          <table ref={tableRef} style={{
+            width: fit === 1 ? '100%' : `${100 / fit}%`,
+            height: fit === 1 ? '100%' : undefined,
+            transform: fit === 1 ? undefined : `scale(${fit})`,
+            transformOrigin: 'top left',
+            tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px',
+          }}>
             <colgroup>
               <col style={{ width: 29 }} />
               {columns.map((c) => {
@@ -748,6 +779,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>

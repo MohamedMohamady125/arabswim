@@ -771,7 +771,9 @@ figure { margin: 0; }
 /* ── Swimmer profile hero action buttons ─────────────────────────────── */
 .swimmer-hero-actions { position: absolute; top: 16px; right: 24px; }
 @media (max-width: 760px) {
-  .swimmer-hero-actions { position: static; margin-top: 12px; justify-content: flex-start; }
+  /* !important: the inline flex-end (desktop, absolute top-right) would win —
+     on phone the buttons sit as one left row under the details, not ragged right */
+  .swimmer-hero-actions { position: static; margin-top: 12px; justify-content: flex-start !important; width: 100%; }
 }
 
 /* ── Sticky tab bar (desktop + mobile) ───────────────────────────────── */

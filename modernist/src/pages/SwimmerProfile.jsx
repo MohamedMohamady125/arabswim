@@ -1630,12 +1630,17 @@ export default function SwimmerProfile() {
                     <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>{swimmer.nationality_detail?.name}</span>
                     {parts.length > 0 && dot}
                   </span>
-                  {parts.map((part, i) => (
-                    <span key={part} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                      <span className="asw-num" style={{ fontWeight: 600 }}>{part}</span>
-                      {i < parts.length - 1 && dot}
-                    </span>
-                  ))}
+                  {/* born · age · sex are ONE unbreakable group: if the row must
+                      wrap after the country, they move down together — the sex
+                      never ends up alone on its own line */}
+                  <span className="sw-meta-parts" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+                    {parts.map((part, i) => (
+                      <span key={part} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span className="asw-num" style={{ fontWeight: 600 }}>{part}</span>
+                        {i < parts.length - 1 && dot}
+                      </span>
+                    ))}
+                  </span>
                 </>
               )
             })()}

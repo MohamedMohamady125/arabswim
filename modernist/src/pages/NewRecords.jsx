@@ -618,10 +618,10 @@ function RecordCards({ rows, onRemove }) {
                       src={r.swimmer_detail.photo}
                       alt={r.swimmer_detail?.name}
                       className="grayscale"
-                      style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10 }}
+                      style={{ width: '100%', aspectRatio: '4 / 5', marginBottom: 10 }}
                     />
                   ) : (
-                    <div className="ap-initials" aria-hidden="true" style={{ width: '100%', aspectRatio: '1 / 1', marginBottom: 10, fontSize: 32 }}>
+                    <div className="ap-initials" aria-hidden="true" style={{ width: '100%', aspectRatio: '4 / 5', marginBottom: 10, fontSize: 32 }}>
                       {r.swimmer_detail?.is_relay_team && r.swimmer_detail?.nationality_detail?.code
                         ? <Flag large code={r.swimmer_detail.nationality_detail.code} name={r.swimmer_detail.nationality_detail.name} />
                         : nameInitials(r.swimmer_detail?.name)}
@@ -632,20 +632,22 @@ function RecordCards({ rows, onRemove }) {
                   <div className="at-rec-head">
                     {/* .at-sep: separators are rules clipped at each line start, so a wrapped line never begins or ends on one */}
                     <div className="card-kicker at-sep">
+                      {/* no " record" suffix: the page is New Records, and the shorter
+                          tag is what keeps scope + age + sex on ONE line in a narrow card */}
                       <span>
-                        <span>{TYPE_LABEL[r.record_type] || r.record_type} record</span>
+                        <span>{TYPE_LABEL[r.record_type] || r.record_type}</span>
                         <span>{ageCategoryLabel(r.age_category)}</span>
                         <span>{r.swimmer_detail?.sex === 'F' ? 'Women' : 'Men'}</span>
                       </span>
                     </div>
                   </div>
                   {/* 2 — the swim, always "100 M Freestyle | LCM" */}
-                  <div className="rec-event" style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
+                  <div className="rec-event" style={{ fontSize: 13, fontWeight: 700, marginTop: 8 }}>
                     {recordEventLabel(r.event_detail?.name, r.pool)}
                   </div>
                   {/* 3 — the time */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 2px' }}>
-                    <span className="asw-num rec-time" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 24 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 4px' }}>
+                    <span className="asw-num rec-time" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 26, lineHeight: 1.1 }}>
                       {r.formatted_time}
                     </span>
                   </div>

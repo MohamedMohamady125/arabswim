@@ -157,9 +157,10 @@
 @media (max-width: 760px) {
   /* hero tiles: equal height by row, never clipping a long event name */
   .swimmer-stat-cards > * { height: auto; min-height: 116px; overflow: visible; }
-  /* the detail row fits one line, so no separator is left hanging */
-  .sw-meta-row { font-size: 12px !important; gap: 5px !important; }
-  .sw-meta-row > span { gap: 5px !important; }
+  /* the detail row fits one line beside the 112px photo (~222px column):
+     11px type and 5px gaps are what gets country + born + age + sex in */
+  .sw-meta-row { font-size: 11px !important; gap: 4px 5px !important; }
+  .sw-meta-row > span, .sw-meta-row .sw-meta-parts { gap: 5px !important; }
 }
 
 /* training calendar on phone: the whole week fits the screen — no hidden days
@@ -173,7 +174,6 @@
 @media (max-width: 760px) {
   /* phone: the details are spaced, not dotted — a wrapped line never ends on a separator */
   .sw-meta-row [aria-hidden="true"] { display: none; }
-  .sw-meta-row { gap: 4px 12px !important; }
 }
 
 /* ── Club and academy header: a navy band built around the crest ── */

@@ -286,9 +286,19 @@ class CatalogueTests(TestCase):
         self.assertEqual(res.status_code, 404)
 
     def test_run_missing_required_filter_400(self):
-        # ranking fastest_in_event requires an event
-        res = self.client.get('/api/v1/reports/run/ranking/fastest_in_event/')
+        # swimmers profile requires a swimmer
+        res = self.client.get('/api/v1/reports/run/swimmers/profile/')
         self.assertEqual(res.status_code, 400)
+
+    def test_run_ranking_without_event_ranks_by_fina(self):
+        # no event picked: strongest swims overall, by FINA points, with an
+        # Event column so rows from different events stay readable
+        res = self.client.get('/api/v1/reports/run/ranking/fastest_in_event/')
+        self.assertEqual(res.status_code, 200)
+        cols = [c['key'] for c in res.json()['columns']]
+        self.assertIn('event', cols)
+        finas = [r['fina'] for r in res.json()['rows']]
+        self.assertEqual(finas, sorted(finas, reverse=True))
 
     def test_run_ranking_returns_rows_columns_meta(self):
         res = self.client.get(

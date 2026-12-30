@@ -77,11 +77,18 @@ C_EVENT = {'key': 'event', 'label': 'Event'}
 # ── runners: return (rows, columns, meta) ─────────────────────────────────────
 
 def _r_ranking_fastest(request):
-    """Ranking → fastest performances in a chosen event."""
+    """Ranking → fastest performances in a chosen event, or — with no event
+    picked — the strongest swims overall, ranked by FINA points (raw times
+    are not comparable across events)."""
+    all_events = _int_param(request.query_params, 'event') is None
     qs = (_filtered_results(request).filter(swimmer__is_relay_team=False)
           .select_related('swimmer', 'swimmer__nationality', 'event',
-                          'championship', 'nationality')
-          .order_by('time_centiseconds'))
+                          'championship', 'nationality'))
+    if all_events:
+        qs = qs.filter(fina_points__isnull=False).order_by('-fina_points',
+                                                           'time_centiseconds')
+    else:
+        qs = qs.order_by('time_centiseconds')
     dedup = request.query_params.get('best_per_swimmer') in ('1', 'true')
     rows, seen = [], set()
     for r in qs.iterator(chunk_size=2000):
@@ -90,17 +97,22 @@ def _r_ranking_fastest(request):
                 continue
             seen.add(r.swimmer_id)
         nat = _nat(r)
-        rows.append({
+        row = {
             'swimmer': r.swimmer.name, 'swimmer_id': r.swimmer_id,
             'country': nat.name if nat else None,
             'country_code': nat.code if nat else None,
             'time': _fmt_time(r.time_centiseconds), 'fina': r.fina_points,
             'age': r.age_at_competition, 'meet': r.championship.name,
             'date': r.championship.date,
-        })
+        }
+        if all_events:
+            row['event'] = r.event.name
+        rows.append(row)
         if len(rows) >= _limit(request):
             break
-    cols = [C_SWIMMER, C_COUNTRY, C_TIME, C_FINA, C_AGE, C_MEET, C_DATE]
+    cols = ([C_SWIMMER, C_COUNTRY, C_EVENT, C_TIME, C_FINA, C_AGE, C_MEET, C_DATE]
+            if all_events else
+            [C_SWIMMER, C_COUNTRY, C_TIME, C_FINA, C_AGE, C_MEET, C_DATE])
     return rows, cols, _meta_results(qs)
 
 
@@ -452,8 +464,9 @@ SECTIONS = [
 REPORTS = [
     {'section': 'ranking', 'id': 'fastest_in_event', 'render': 'table',
      'title': 'Fastest performances in an event',
-     'desc': 'Rank every swim in one event from fastest to slowest.',
-     'filters': [dict(F_EVENT, required=True), F_POOL, F_GENDER, F_COUNTRY,
+     'desc': 'Rank every swim in one event from fastest to slowest — or leave '
+             'the event open to rank the strongest swims overall by FINA points.',
+     'filters': [F_EVENT, F_POOL, F_GENDER, F_COUNTRY,
                  F_CHAMPIONSHIP,
                  F_AGE_MIN, F_AGE_MAX, F_DATE_FROM, F_DATE_TO,
                  F_('best_per_swimmer', 'One row per swimmer', 'bool'),

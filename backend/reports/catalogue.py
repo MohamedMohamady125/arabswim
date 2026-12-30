@@ -262,13 +262,11 @@ def _r_age_extremes(request):
 
 
 def _r_performance_season_best(request):
-    """Performance → one swimmer's season-best progression in one event."""
+    """Performance → the fastest time each season in one event, across all swimmers."""
     qs = (_filtered_results(request)
-          .select_related('championship')
+          .filter(swimmer__is_relay_team=False)
+          .select_related('championship', 'swimmer', 'swimmer__nationality', 'nationality')
           .order_by('championship__date'))
-    sid = _int_param(request.query_params, 'swimmer')
-    if sid is not None:
-        qs = qs.filter(swimmer_id=sid)
     by_year = {}
     for r in qs.iterator(chunk_size=2000):
         y = r.championship.date.year
@@ -278,11 +276,15 @@ def _r_performance_season_best(request):
     rows = []
     for y in sorted(by_year):
         r = by_year[y]
-        rows.append({'season': y, 'time': _fmt_time(r.time_centiseconds),
+        nat = _nat(r)
+        rows.append({'season': y, 'swimmer': r.swimmer.name, 'swimmer_id': r.swimmer_id,
+                     'country': nat.name if nat else None,
+                     'country_code': nat.code if nat else None,
+                     'time': _fmt_time(r.time_centiseconds),
                      'fina': r.fina_points, 'meet': r.championship.name,
                      'date': r.championship.date})
-    cols = [{'key': 'season', 'label': 'Season', 'align': 'num'}, C_TIME,
-            C_FINA, C_MEET, C_DATE]
+    cols = [{'key': 'season', 'label': 'Season', 'align': 'num'}, C_SWIMMER,
+            C_COUNTRY, C_TIME, C_FINA, C_MEET, C_DATE]
     return rows, cols, _meta_results(qs)
 
 
@@ -311,12 +313,17 @@ def _r_swimmers_profile(request):
         from swimmers.models import Swimmer
         s = Swimmer.objects.select_related('nationality').filter(pk=sid).first()
         if s:
+            from medals.models import Medal
+            med = dict(Medal.objects.filter(swimmer_id=sid)
+                       .values_list('medal_type').annotate(n=Count('id')))
             meta['swimmer'] = {
                 'id': s.id, 'name': s.name, 'sex': s.sex, 'club': s.club,
                 'birth_year': s.birth_year or (s.date_of_birth.year if s.date_of_birth else None),
                 'country': s.nationality.name if s.nationality else None,
                 'country_code': s.nationality.code if s.nationality else None,
                 'photo': s.photo.url if s.photo else None,
+                'medals': {'gold': med.get('GOLD', 0), 'silver': med.get('SILVER', 0),
+                           'bronze': med.get('BRONZE', 0)},
             }
     return rows, cols, meta
 
@@ -496,9 +503,8 @@ REPORTS = [
 
     {'section': 'performance', 'id': 'season_best', 'render': 'table',
      'title': 'Season-best progression',
-     'desc': "One swimmer's fastest time each year in one event.",
-     'filters': [dict(F_('swimmer', 'Swimmer', 'swimmer'), required=True),
-                 dict(F_EVENT, required=True), F_POOL, F_GENDER, F_CHAMPIONSHIP,
+     'desc': 'The fastest time swum each season in one event, and who swam it.',
+     'filters': [dict(F_EVENT, required=True), F_POOL, F_GENDER, F_CHAMPIONSHIP,
                  *F_CLASS_PAIR],
      'runner': _r_performance_season_best},
 

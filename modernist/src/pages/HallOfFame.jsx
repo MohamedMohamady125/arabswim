@@ -232,7 +232,8 @@ export default function HallOfFame() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-                  {p.inducted_year && <span className="tag tag-dark">Class of {p.inducted_year}</span>}
+                  {/* award winners read "<year> Winner"; legends and olympians keep "Class of" */}
+                  {p.inducted_year && <span className="tag tag-dark">{isAwards ? `${p.inducted_year} Winner` : `Class of ${p.inducted_year}`}</span>}
                   {/* a decade reads "2010s", not "2010S" */}
                   {p.era && <span className="micro" style={{ textTransform: 'none' }}>{p.era}</span>}
                 </div>
@@ -460,6 +461,10 @@ function InducteeForm({ category, onClose, onSaved }) {
   const catLabel = CATEGORIES.find((c) => c.value === category)?.label
   const isAwards = category === 'ARAB_WINNER'
   const [f, setF] = useState({ year: '', name: '', country: '', era: '', story: '' })
+  // awards: an age category (preset or custom) and several winners picked at once
+  const [cat, setCat] = useState('Open')
+  const [custom, setCustom] = useState('')
+  const [winners, setWinnersList] = useState([])
   const [photo, setPhoto] = useState(null)
   const [countries, setCountries] = useState([])
   const [query, setQuery] = useState('')
@@ -489,18 +494,34 @@ function InducteeForm({ category, onClose, onSaved }) {
     setLinked(s); setResults([]); setQuery('')
     setF((prev) => ({ ...prev, name: prev.name || s.name, country: prev.country || String(s.nationality || '') }))
   }
+  // an Awards entry is always existing database swimmers, picked, never typed;
+  // legends and olympians may be written in free text (they can predate the database)
+  const catLabelText = cat === 'CUSTOM' ? custom.trim() : cat
+  const ready = isAwards
+    ? (f.year && winners.length > 0 && catLabelText)
+    : (f.name.trim() && f.country)
   const save = async (e) => {
     e.preventDefault()
-    if (!f.name.trim() || !f.country || saving) return
+    if (!ready || saving) return
     setSaving(true); setError('')
     try {
-      await createInductee({
-        name: f.name.trim(), country: f.country, category,
-        era: f.era.trim(), achievements: f.story.trim(),
-        ...(linked ? { swimmer: linked.id } : {}),
-        ...(f.year ? { inducted_year: f.year } : {}),
-        ...(photo ? { photo } : {}),
-      })
+      if (isAwards) {
+        // one winner card per picked swimmer, all under the same year and category
+        for (const s of winners) {
+          await createInductee({
+            swimmer: s.id, name: s.name, country: s.nationality, category,
+            inducted_year: f.year, achievements: catLabelText,
+          })
+        }
+      } else {
+        await createInductee({
+          name: f.name.trim(), country: f.country, category,
+          era: f.era.trim(), achievements: f.story.trim(),
+          ...(linked ? { swimmer: linked.id } : {}),
+          ...(f.year ? { inducted_year: f.year } : {}),
+          ...(photo ? { photo } : {}),
+        })
+      }
       onSaved()
     } catch (e2) {
       setError(Object.values(e2.response?.data || {}).flat().join(' ') || 'Could not save. Check the fields and try again.')
@@ -517,9 +538,32 @@ function InducteeForm({ category, onClose, onSaved }) {
               <option value="">{isAwards ? 'Year first…' : 'No year'}</option>
               {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
             </select></label>
-          <label className="awv-field"><span>Name</span>
-            <input className="input" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Given name SURNAME" /></label>
+          {isAwards ? (
+            <div className="awv-field">
+              <span>Age category *</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <select className="select" value={cat} onChange={(e) => setCat(e.target.value)} style={{ flex: cat === 'CUSTOM' ? '0 0 130px' : 1 }}>
+                  {AGE_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="CUSTOM">Custom…</option>
+                </select>
+                {cat === 'CUSTOM' && (
+                  <input className="input" aria-label="Custom category" placeholder="Category, e.g. Best Coach"
+                    value={custom} onChange={(e) => setCustom(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+                )}
+              </div>
+            </div>
+          ) : (
+            <label className="awv-field"><span>Name</span>
+              <input className="input" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Given name SURNAME" /></label>
+          )}
         </div>
+        {isAwards && (
+          <div className="awv-field">
+            <span>Winners — pick from existing swimmers *</span>
+            <SwimmerMultiPick picked={winners} onChange={setWinnersList} />
+          </div>
+        )}
+        {!isAwards && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <label className="awv-field"><span>Country</span>
             <select className="select" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}>
@@ -529,12 +573,18 @@ function InducteeForm({ category, onClose, onSaved }) {
           <label className="awv-field"><span>Era (optional)</span>
             <input className="input" value={f.era} onChange={(e) => setF({ ...f, era: e.target.value })} placeholder="e.g. 1990s" /></label>
         </div>
-        <label className="awv-field"><span>{isAwards ? 'Award (shown on the card)' : 'Their story (shown on the card)'}</span>
+        )}
+        {!isAwards && (
+        <label className="awv-field"><span>Their story (shown on the card)</span>
           <textarea className="input" rows={5} value={f.story} onChange={(e) => setF({ ...f, story: e.target.value })}
-            placeholder={isAwards ? 'e.g. Male Swimmer of the Year' : 'Career, titles, records — why they belong in the hall.'}
+            placeholder="Career, titles, records — why they belong in the hall."
             style={{ resize: 'vertical', lineHeight: 1.6 }} /></label>
+        )}
+        {!isAwards && (
         <div className="awv-field"><span>Photo (optional — a linked swimmer’s profile photo is used otherwise)</span>
           <CropUpload kind="person" onChange={setPhoto} /></div>
+        )}
+        {!isAwards && (
         <div className="awv-field" style={{ position: 'relative' }}>
           <span>Link a swimmer profile (optional — adds the “Results, records and medals” button)</span>
           {linked ? (
@@ -558,10 +608,11 @@ function InducteeForm({ category, onClose, onSaved }) {
             </div>
           )}
         </div>
+        )}
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--asw-slow)' }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={!f.name.trim() || !f.country || saving}>
+          <button type="submit" className="btn btn-primary" disabled={!ready || saving}>
             {saving ? 'Saving…' : `Add to ${catLabel}`}
           </button>
         </div>

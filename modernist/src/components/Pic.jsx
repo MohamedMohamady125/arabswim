@@ -12,7 +12,9 @@ export const IMAGE_KINDS = {
   // People: portrait, face in the upper third; square and round slots keep the head
   // `bg`: swimmer portraits are stored as transparent cut-outs; the brand navy
   // behind them is painted here, once, for every slot on the site
-  person: { aspect: 4 / 5, lock: true, fit: 'cover', position: '50% 22%', maxSide: 1400, minSide: 320, bg: 'var(--asw-portrait-bg)' },
+  // `frame`: the navy ring around every swimmer portrait; a circular slot
+  // puts the ring on its own wrapper instead and passes style={{ border: 'none' }}
+  person: { aspect: 4 / 5, lock: true, fit: 'cover', position: '50% 22%', maxSide: 1400, minSide: 320, bg: 'var(--asw-portrait-bg)', frame: '2px solid var(--color-accent-800)' },
   // Crests and logos: never cropped by a slot, always shown whole
   // `pad` insets the artwork so a square or wide logo is not clipped by a round badge.
   // It is a percentage of the PARENT's width, so Pic applies it only when the image
@@ -79,7 +81,7 @@ export default function Pic({ kind = 'person', src, w = 160, alt = '', fallback 
         if (onError) onError(e)
       }}
       // a slot that sets its own aspect-ratio gets its height from that, not from the parent
-      style={{ display: 'block', ...(fill ? { width: '100%', ...(style?.aspectRatio ? null : { height: '100%' }) } : null), ...(k.pad && fill && style?.width == null && !(round && useSized) ? { padding: k.pad, boxSizing: 'border-box' } : null), objectFit: k.fit, objectPosition: k.position, ...(k.bg ? { backgroundColor: k.bg } : null), ...style }}
+      style={{ display: 'block', ...(fill ? { width: '100%', ...(style?.aspectRatio ? null : { height: '100%' }) } : null), ...(k.pad && fill && style?.width == null && !(round && useSized) ? { padding: k.pad, boxSizing: 'border-box' } : null), objectFit: k.fit, objectPosition: k.position, ...(k.bg ? { backgroundColor: k.bg } : null), ...(k.frame ? { border: k.frame, boxSizing: 'border-box' } : null), ...style }}
       {...rest}
     />
   )

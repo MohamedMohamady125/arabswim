@@ -64,8 +64,8 @@ export default function RosterGrid({ roster, years = [], year, onYear, isAdmin, 
             const photo = fresh[s.id] || s.photo
             return (
               <div key={s.id} style={{ borderRadius: 0, overflow: 'hidden', textAlign: 'center', background: '#fff', border: '1px solid var(--color-neutral-300)', padding: '16px 10px 12px', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ width: 140, height: 140, borderRadius: '50%', background: 'var(--color-accent-100)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', border: '3px solid var(--color-accent-800)', overflow: 'hidden' }}>
-                  {photo ? <Pic kind="person" w={160} src={photo} /> : <span className="ap-initials-fill" aria-hidden="true">{nameInitials(s.name)}</span>}
+                <div style={{ width: 140, height: 140, borderRadius: '50%', background: 'var(--asw-portrait-bg)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', border: '3px solid var(--color-accent-800)', overflow: 'hidden' }}>
+                  {photo ? <Pic kind="person" w={160} src={photo} style={{ border: 'none' }} /> : <span className="ap-initials-fill" aria-hidden="true">{nameInitials(s.name)}</span>}
                 </div>
                 <div style={{ padding: '10px 2px 0' }}>
                   <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--color-accent-800)', marginBottom: 5, lineHeight: 1.25 }}>

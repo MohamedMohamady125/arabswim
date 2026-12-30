@@ -25,8 +25,8 @@ const gap = (cs) => (cs <= 0 ? '—' : `+${fmt(cs)}`)
 
 function Avatar({ s, size = 40 }) {
   return (
-    <span style={{ width: size, height: size, borderRadius: '50%', flex: 'none', overflow: 'hidden', background: 'var(--color-accent-100)', border: `1px solid ${LINE}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: HEAD, fontWeight: 800, fontSize: size * 0.34, color: INK }}>
-      {s.photo ? <Pic kind="person" w={160} src={s.photo} /> : <span className="ap-initials-fill" aria-hidden="true">{initials(s.name)}</span>}
+    <span style={{ width: size, height: size, borderRadius: '50%', flex: 'none', overflow: 'hidden', background: 'var(--asw-portrait-bg)', border: '1.5px solid var(--color-accent-800)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: HEAD, fontWeight: 800, fontSize: size * 0.34, color: INK }}>
+      {s.photo ? <Pic kind="person" w={160} src={s.photo} style={{ border: 'none' }} /> : <span className="ap-initials-fill" aria-hidden="true">{initials(s.name)}</span>}
     </span>
   )
 }

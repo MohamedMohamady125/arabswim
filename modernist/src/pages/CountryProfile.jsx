@@ -909,8 +909,8 @@ const S = {
   }),
   th: { fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-neutral-700)', padding: '8px 0', borderBottom: '2px solid var(--color-neutral-300)' },
   row: (i) => ({ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--color-neutral-200)', fontSize: 13, background: i % 2 === 1 ? 'var(--color-neutral-100)' : 'transparent' }),
-  photo: { width: 52, height: 52, borderRadius: '50%', background: 'var(--color-neutral-200)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, color: 'var(--color-neutral-700)', border: '2px solid var(--color-accent-200)', overflow: 'hidden' },
-  photoSmall: { width: 28, height: 28, borderRadius: '50%', background: 'var(--color-neutral-200)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--color-neutral-700)', border: '1.5px solid var(--color-accent-200)', overflow: 'hidden' },
+  photo: { width: 52, height: 52, borderRadius: '50%', background: 'var(--color-neutral-200)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, color: 'var(--color-neutral-700)', border: '2px solid var(--color-accent-800)', overflow: 'hidden' },
+  photoSmall: { width: 28, height: 28, borderRadius: '50%', background: 'var(--color-neutral-200)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--color-neutral-700)', border: '1.5px solid var(--color-accent-800)', overflow: 'hidden' },
 }
 const PERF_BAR_COLORS = ['var(--color-accent-900)', 'var(--color-accent-800)', 'var(--color-accent-700)', 'var(--color-accent-600)', 'var(--color-accent-500)', 'var(--color-accent-400)', 'var(--color-accent-300)', 'var(--color-accent-2-300)', 'var(--color-accent-200)', 'var(--color-neutral-400)']
 
@@ -2595,8 +2595,8 @@ export default function CountryProfile({ arabFed = false }) {
                 <div key={i} style={{ width: TICKER_CARD, flexShrink: 0, borderRadius: 0, textAlign: 'center', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
                   {/* Large circular portrait, no ring */}
                   <div style={{ padding: '22px 0 8px' }}>
-                    <div style={{ width: 200, height: 200, borderRadius: '50%', background: 'var(--asw-portrait-bg)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
-                      {r.swimmer_photo ? <Pic kind="person" w={320} src={r.swimmer_photo} /> : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 64 }}>{nameInitials(r.swimmer)}</span>}
+                    <div style={{ width: 200, height: 200, borderRadius: '50%', background: 'var(--asw-portrait-bg)', border: '3px solid var(--color-accent-800)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
+                      {r.swimmer_photo ? <Pic kind="person" w={320} src={r.swimmer_photo} style={{ border: 'none' }} /> : <span className="ap-initials-fill" aria-hidden="true" style={{ fontSize: 64 }}>{nameInitials(r.swimmer)}</span>}
                     </div>
                   </div>
                   <div style={{ padding: '12px 12px 14px' }}>

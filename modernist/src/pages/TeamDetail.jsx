@@ -1582,8 +1582,8 @@ export default function TeamDetail() {
                 {(topRecords.length >= 4 ? [...topRecords, ...topRecords] : topRecords).map((r, i) => (
                   <div key={i} style={{ width: 235, marginRight: 18, flexShrink: 0, borderRadius: 0, textAlign: 'center', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ padding: '22px 0 8px' }}>
-                      <div style={{ width: photoById[r.swimmer_id] ? 200 : 110, height: photoById[r.swimmer_id] ? 200 : 110, borderRadius: '50%', background: photoById[r.swimmer_id] ? 'var(--asw-portrait-bg)' : 'var(--color-accent-800)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
-                        {photoById[r.swimmer_id] ? <Pic kind="person" w={320} src={photoById[r.swimmer_id]} /> : <span className="ap-initials-fill" style={{ fontSize: 32 }}>{acronym(r.swimmer_name).slice(0, 2)}</span>}
+                      <div style={{ width: photoById[r.swimmer_id] ? 200 : 110, height: photoById[r.swimmer_id] ? 200 : 110, borderRadius: '50%', background: photoById[r.swimmer_id] ? 'var(--asw-portrait-bg)' : 'var(--color-accent-800)', border: photoById[r.swimmer_id] ? '3px solid var(--color-accent-800)' : 'none', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, color: 'var(--color-neutral-700)', overflow: 'hidden' }}>
+                        {photoById[r.swimmer_id] ? <Pic kind="person" w={320} src={photoById[r.swimmer_id]} style={{ border: 'none' }} /> :<span className="ap-initials-fill" style={{ fontSize: 32 }}>{acronym(r.swimmer_name).slice(0, 2)}</span>}
                       </div>
                     </div>
                     <div style={{ padding: '12px 12px 14px' }}>

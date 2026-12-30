@@ -53,11 +53,11 @@
   --asw-fast: #0d7a52;
   --asw-slow: #a8402f;
   --asw-gold: #b98a1e;
-  /* behind every swimmer portrait (transparent cut-outs): Arab Swim navy,
-     one step lighter than --color-accent-800 (user request 2026-12-30) so
-     dark studio shots stand off it; its own token so a dark section that
-     re-maps the accent never turns portraits white */
-  --asw-portrait-bg: #17416f;
+  /* behind every swimmer portrait (transparent cut-outs): brand light blue,
+     as in the federation record-holder circles (user request 2026-12-31);
+     its own token so a dark section that re-maps the accent never changes
+     portrait backgrounds */
+  --asw-portrait-bg: var(--color-accent-200);
   --asw-silver: #7d8a99;
   --asw-bronze: #a05f2c;
   /* World Aquatics medal-table palette (sampled from worldaquatics.com

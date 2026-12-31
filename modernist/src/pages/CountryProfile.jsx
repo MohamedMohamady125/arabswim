@@ -474,7 +474,8 @@ function ClubsTab({ countryId }) {
   )
 }
 
-function ZonesTab({ countryId }) {
+function ZonesTab({ countryId, label = 'Zone' }) {
+  const plural = /s$/i.test(label) ? label : `${label}s`
   const [zones, setZones] = useState([])
   const [loading, setLoading] = useState(true)
   const load = useRetry()
@@ -497,8 +498,8 @@ function ZonesTab({ countryId }) {
   if (load.failed) return <LoadFailed what="zones" onRetry={load.retry} />
   return (
     <div className="pad-lg">
-      <SectHead title="Zones" />
-      {zones.length === 0 ? <Empty label="No zones registered" hint="Regional zones of this federation will be listed here." /> : (
+      <SectHead title={plural} />
+      {zones.length === 0 ? <Empty label={`No ${plural.toLowerCase()} registered`} hint={`Regional ${plural.toLowerCase()} of this federation will be listed here.`} /> : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 16 }}>
           {zones.map((z) => (
             <Link key={z.id} to={`/zones/${z.id}`} style={{
@@ -1087,13 +1088,15 @@ function RecordsTab({ records, country }) {
                 {r.swimmer_photo ? <Pic kind="person" w={160} src={r.swimmer_photo} /> : <span className="ap-initials-fill" aria-hidden="true">{nameInitials(r.swimmer)}</span>}
               </div>
               <div style={{ paddingTop: 16 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--color-accent-800)' }}>
+                {/* two-line space even for one-line names: times and footers
+                    sit level across the whole grid */}
+                <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.25, color: 'var(--color-accent-800)', minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <SwimmerLink id={r.swimmer_id} name={r.swimmer} />
                 </div>
                 <div style={{ fontSize: 14, color: 'var(--color-accent-800)', fontWeight: 600, marginTop: 6 }}>{recordEventLabel(r.event, r.pool)}</div>
                 <div className="asw-num" style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 32, color: 'var(--color-accent-800)', letterSpacing: '-0.02em', marginTop: 6 }}>{r.time}</div>
               </div>
-              <div style={{ paddingTop: 8 }}>
+              <div style={{ paddingTop: 8, marginTop: 'auto' }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--color-neutral-700)' }}>{r.sex === 'F' ? "Women's" : "Men's"}</div>
               </div>
             </div>
@@ -1988,6 +1991,8 @@ function FedInfoModal({ country, onClose, onSaved }) {
     federation_youtube: country.federation_youtube || '',
     federation_tiktok: country.federation_tiktok || '',
     federation_x: country.federation_x || '',
+    has_zones: country.has_zones !== false,
+    zone_label: country.zone_label || 'Zone',
   })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -1996,7 +2001,7 @@ function FedInfoModal({ country, onClose, onSaved }) {
     setBusy(true); setErr('')
     try {
       // Postel's Law: stray spaces around typed text are dropped before saving
-      await updateCountry(country.id, Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])))
+      await updateCountry(country.id, Object.fromEntries(Object.entries(form).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])))
       onSaved()
     } catch (e) {
       setErr(saveErrorText(e))
@@ -2014,6 +2019,17 @@ function FedInfoModal({ country, onClose, onSaved }) {
       </div>
       <Fld label="Website"><input className="input" inputMode="url" autoComplete="url" autoCapitalize="none" style={{ width: '100%' }} value={form.federation_website} onChange={set('federation_website')} placeholder="federation.example.com" /></Fld>
       <Fld label="Address"><input className="input" autoComplete="street-address" style={{ width: '100%' }} value={form.federation_address} onChange={set('federation_address')} /></Fld>
+      <div className="card-kicker" style={{ margin: '10px 0 6px' }}>Regional zones</div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, minHeight: 36, cursor: 'pointer' }}>
+        <input type="checkbox" checked={form.has_zones}
+          onChange={(e) => setForm((f) => ({ ...f, has_zones: e.target.checked }))} />
+        This federation has regional zones
+      </label>
+      {form.has_zones && (
+        <Fld label="What a zone is called here">
+          <input className="input" style={{ width: '100%' }} value={form.zone_label} onChange={set('zone_label')} autoComplete="off" placeholder="Zone, League…" />
+        </Fld>
+      )}
       <div className="card-kicker" style={{ margin: '10px 0 6px' }}>Social media</div>
       <SocialFields form={form} setForm={setForm} prefix="federation_" suffix="" idBase="fed-soc" />
       {err && <div role="alert" style={{ color: 'var(--asw-slow)', fontSize: 12, marginTop: 6 }}>{err}</div>}
@@ -2076,17 +2092,22 @@ export default function CountryProfile({ arabFed = false }) {
   // the federation's own account manages its contact card and board, like an admin
   const canManageFed = isAdmin || (!arabFed && user?.role === 'FEDERATION' && String(user?.country) === String(paramId))
   const { flag } = useFeatures()
+  const [profile, setProfile] = useState(null)
   // Admin visibility toggles: hidden tabs vanish for visitors, stay (dimmed)
   // for admins. Overview is always available and is the fallback.
   const tabHidden = (v) => v !== 'overview' && !flag(`fed.tab.${v}`)
+  // Zones are per federation: some have none (tab gone for everyone), and the
+  // word differs ("Zone", "League"…) — the tab takes the federation's own term.
+  const zoneWord = (profile?.country?.zone_label || 'Zone').trim() || 'Zone'
+  const zonesOff = !arabFed && profile?.country?.has_zones === false
   const visibleTabs = TABS.filter((t) =>
-    (!arabFed || !ARAB_FED_EXCLUDED.has(t.value)) && (isAdmin || !tabHidden(t.value)))
+    (!arabFed || !ARAB_FED_EXCLUDED.has(t.value)) && (isAdmin || !tabHidden(t.value))
+    && !(t.value === 'zones' && zonesOff))
+    .map((t) => t.value === 'zones' ? { ...t, label: /s$/i.test(zoneWord) ? zoneWord : `${zoneWord}s` } : t)
   const rawTab = searchParams.get('tab') || 'overview'
   const tab = visibleTabs.some((t) => t.value === rawTab) ? rawTab : 'overview'
   const mclass = searchParams.get('mclass') || ''
   const setTab = (t) => setSearchParams({ tab: t }, { replace: true })
-
-  const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [progStroke, setProgStroke] = useState('Freestyle')
   const [progPool, setProgPool] = useState('LCM')
@@ -2877,7 +2898,7 @@ export default function CountryProfile({ arabFed = false }) {
 
       {/* ===== CLUBS ===== */}
       {tab === 'clubs' && <ClubsTab countryId={id} />}
-      {tab === 'zones' && <ZonesTab countryId={id} />}
+      {tab === 'zones' && <ZonesTab countryId={id} label={zoneWord} />}
 
       {/* ===== ACADEMIES ===== */}
       {tab === 'academies' && <AcademiesTab countryId={id} />}

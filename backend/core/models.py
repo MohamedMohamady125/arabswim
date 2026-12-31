@@ -129,6 +129,11 @@ class Country(models.Model):
     code = models.CharField(max_length=3, unique=True)
     flag_url = models.CharField(max_length=255, blank=True, default='')
     region = models.CharField(max_length=10, choices=REGION_CHOICES, default='ARAB')
+    # Regional zones: not every federation has them, and the ones that do name
+    # them differently (Egypt "Zones", elsewhere "Leagues"…). has_zones hides
+    # the federation page's zones tab; zone_label is the singular word.
+    has_zones = models.BooleanField(default=True)
+    zone_label = models.CharField(max_length=40, blank=True, default='Zone')
     # Federation contact card (shown in the federation profile header)
     federation_tagline = models.CharField(max_length=120, blank=True, default='')
     federation_phone = models.CharField(max_length=40, blank=True, default='')

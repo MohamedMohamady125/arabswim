@@ -1713,7 +1713,9 @@ button.lv-res-name:hover, button.lv-pod-name:hover, .lv-res-legs button:hover { 
 .rec-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 14px 18px; margin-bottom: 24px; background: color-mix(in srgb, var(--color-box-top) 4%, #fff); border: 1px solid var(--color-divider); }
 .rec-filter-grp { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rec-filter-grp-age { flex: 1 1 100%; align-items: flex-start; }
-.rec-filter-lbl { font-family: var(--font-heading); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-700); flex: none; padding-top: 9px; }
+/* fixed label column: GENDER is the widest word, so every control (segments,
+   select, age grid) starts on the same vertical line across all rows */
+.rec-filter-lbl { font-family: var(--font-heading); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-700); flex: none; width: 58px; padding-top: 9px; }
 .rec-filter-grp:not(.rec-filter-grp-age) .rec-filter-lbl { padding-top: 0; }
 .rec-seg { display: flex; flex-wrap: wrap; border: 1px solid var(--color-accent-800); background: var(--color-accent-800); gap: 1px; }
 .rec-seg-btn { padding: 9px 16px; font-family: var(--font-heading); font-weight: 700; font-size: 13px; color: var(--color-accent-800); background: #fff; border: 0; cursor: pointer; min-height: 38px; }
@@ -1729,7 +1731,10 @@ button.lv-res-name:hover, button.lv-pod-name:hover, .lv-res-legs button:hover { 
 @media (max-width: 640px) {
   .rec-filters { gap: 12px 16px; padding: 12px 14px; }
   .rec-filter-grp { flex: 1 1 100%; }
-  .rec-select { width: 100%; }
+  /* every control stretches to the same right edge as the age grid */
+  .rec-select { flex: 1; min-width: 0; }
+  .rec-seg { flex: 1; }
+  .rec-filter-grp:not(.rec-filter-grp-age) .rec-seg-btn { flex: 1; }
 }
 
 /* Overview "Latest News": laptop = lead card (with text) + 3 image-only

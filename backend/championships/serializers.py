@@ -37,6 +37,7 @@ class ChampionshipListSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'date', 'end_date', 'pool', 'meet_category', 'country', 'country_detail', 'zone', 'zone_name',
                   'location', 'classification_category', 'classification', 'sub_classification',
                   'classification_name', 'sub_classification_name',
+                  'participating_countries',
                   'website', 'policy_pdf', 'live_results_url', 'meet_guide_pdf', 'meet_photo',
                   'registration_url', 'results_count', 'swimmers_count', 'is_calendar_only', 'is_published',
                   'has_open_podium', 'has_double_podium', 'b_final_no_medals', 'heats_category_medals', 'is_live', 'live_closed',
@@ -61,6 +62,7 @@ class ChampionshipDetailSerializer(serializers.ModelSerializer):
     country_detail = CountrySerializer(source='country', read_only=True)
     classification_name = serializers.CharField(source='classification.name', read_only=True, default=None)
     sub_classification_name = serializers.CharField(source='sub_classification.name', read_only=True, default=None)
+    participating_countries_detail = CountrySerializer(source='participating_countries', many=True, read_only=True)
 
     class Meta:
         model = Championship

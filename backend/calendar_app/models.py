@@ -13,6 +13,10 @@ class CalendarEvent(models.Model):
     end_date = models.DateField(blank=True, null=True)
     event_type = models.CharField(max_length=20, choices=EVENT_TYPE_CHOICES, default='CUSTOM')
     championship = models.ForeignKey(Championship, on_delete=models.SET_NULL, blank=True, null=True, related_name='calendar_events')
+    # CUSTOM entries only (congress, training camp…): pins the entry to one
+    # federation's page. Meet entries take their countries from the
+    # championship (host + participating_countries), never from this field.
+    country = models.ForeignKey('core.Country', on_delete=models.SET_NULL, blank=True, null=True, related_name='custom_calendar_events')
     description = models.TextField(blank=True, default='')
 
     class Meta:

@@ -59,6 +59,10 @@ class Championship(models.Model):
     sub_classification = models.ForeignKey(SubClassification, on_delete=models.SET_NULL, blank=True, null=True)
     # Set when a meet is classified Regional and a zone chosen in the importer.
     zone = models.ForeignKey('zones.Zone', on_delete=models.SET_NULL, blank=True, null=True, related_name='championships')
+    # Federations expected at this meet. Set by admins from the calendar so an
+    # upcoming meet reaches every participating federation's page before any
+    # results exist; the host country is carried by `country`, not repeated here.
+    participating_countries = models.ManyToManyField(Country, blank=True, related_name='participating_championships')
     pdf_file = models.FileField(upload_to='championships/pdfs/', blank=True, null=True)
     website = models.URLField(max_length=500, blank=True, default='')
     policy_pdf = models.FileField(upload_to='championships/policies/', blank=True, null=True)

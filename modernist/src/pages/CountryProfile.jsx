@@ -2140,11 +2140,13 @@ export default function CountryProfile({ arabFed = false }) {
 
   useEffect(() => {
     let alive = true
-    getCalendarEvents({ page_size: 200 })
+    // This federation's events only: meets it hosts, meets it participates in,
+    // custom entries pinned to it. The pan-Arab page keeps the whole calendar.
+    getCalendarEvents({ page_size: 200, ...(arabFed ? {} : { country: id }) })
       .then((r) => alive && setCalEvents(Array.isArray(r.data) ? r.data : r.data?.results || []))
       .catch(() => alive && setCalEvents([]))
     return () => { alive = false }
-  }, [])
+  }, [id])
 
   useEffect(() => {
     let alive = true; setLoading(true)
@@ -2510,8 +2512,23 @@ export default function CountryProfile({ arabFed = false }) {
                             <div style={evKick}>{kick}</div>
                             {b}
                             <div style={evTitle}>{e.championship ? <Link to={`/meets/${e.championship}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.title}</Link> : e.title}</div>
+                            {(e.classification_name || e.sub_classification_name) && (
+                              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-neutral-700)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                                {[e.classification_name, e.sub_classification_name].filter(Boolean).join(' · ')}
+                              </div>
+                            )}
                             <div style={hSub}>{range(e)}</div>
                             {e.description && <div style={{ ...hSub, color: 'var(--color-neutral-700)' }}>{e.description}</div>}
+                            {(e.participants || []).length > 0 && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-neutral-700)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Participating</span>
+                                {e.participants.map((p) => (
+                                  <Link key={p.id} to={`/countries/${p.id}`} title={p.name} aria-label={p.name} style={{ display: 'inline-flex', minHeight: 24, alignItems: 'center' }}>
+                                    <Flag code={p.code} name={p.name} flagUrl={p.flag_url} />
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}

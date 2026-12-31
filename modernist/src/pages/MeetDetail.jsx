@@ -3724,6 +3724,16 @@ export default function MeetDetail() {
               {meet.is_live && LIVE_BADGE}
               {isAdmin && meet.is_published === false && <span className="tag tag-neutral" style={{ fontSize: 11 }}>Unpublished</span>}
             </div>
+            {(meet.participating_countries_detail || []).length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-neutral-700)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Participating</span>
+                {meet.participating_countries_detail.map((p) => (
+                  <Link key={p.id} to={`/countries/${p.id}`} title={p.name} aria-label={p.name} style={{ display: 'inline-flex', minHeight: 24, alignItems: 'center' }}>
+                    <Flag code={p.code} name={p.name} flagUrl={p.flag_url} />
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
           </div>
           <div className="am-head-actions">

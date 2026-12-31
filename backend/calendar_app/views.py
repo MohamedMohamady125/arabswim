@@ -7,7 +7,9 @@ from swimmers.models import Swimmer
 
 
 class CalendarEventViewSet(viewsets.ModelViewSet):
-    queryset = CalendarEvent.objects.select_related("championship")
+    queryset = CalendarEvent.objects.select_related(
+        "championship", "championship__classification", "championship__sub_classification",
+    ).prefetch_related("championship__participating_countries")
     serializer_class = CalendarEventSerializer
     pagination_class = None
 
@@ -19,6 +21,19 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         # Pure calendar events (no championship) are always fine.
         if not is_admin(self.request.user):
             qs = qs.filter(Q(championship__isnull=True) | Q(championship__is_published=True))
+        country = self.request.query_params.get('country')
+        if country:
+            # A federation's events: meets it hosts, meets it participates in,
+            # and custom entries pinned to it. Everything else stays off its page.
+            try:
+                cid = int(country)
+                qs = qs.filter(
+                    Q(championship__country_id=cid)
+                    | Q(championship__participating_countries=cid)
+                    | Q(country_id=cid)
+                ).distinct()
+            except (TypeError, ValueError):
+                pass  # ignore malformed params instead of 500ing
         month = self.request.query_params.get('month')
         year = self.request.query_params.get('year')
         if month and year:

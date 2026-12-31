@@ -148,6 +148,7 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
     website: meet.website || '',
     live_results_url: meet.live_results_url || '',
     registration_url: meet.registration_url || '',
+    participants: (meet.participating_countries || []).map(String),
   })
   const [packFile, setPackFile] = useState(null)
   const [photoFile, setPhotoFile] = useState(null)
@@ -190,6 +191,8 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
         website: form.website.trim(),
         live_results_url: form.live_results_url.trim(),
         registration_url: form.registration_url.trim(),
+        // the host never doubles as a participant
+        participating_countries: form.participants.filter((x) => x !== form.country).map(Number),
       }
       let res = await updateChampionship(meet.id, payload)
       if (packFile || photoFile) {
@@ -272,6 +275,8 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
             </select>
           </div>
         </div>
+        <ParticipantPicker countries={countries} host={form.country} idBase="cal-edit-part"
+          value={form.participants} onChange={(v) => setForm({ ...form, participants: v })} />
         <div className="field">
           <label htmlFor="cal-f11">Website</label>
           <input id="cal-f11" className="input" aria-label="Website" type="url" value={form.website} onChange={set('website')} placeholder="https://…" />
@@ -496,6 +501,35 @@ const EMPTY_EVENT = {
   title: '', date: '', end_date: '', event_type: 'MEET', description: '',
   country: '', location: '', pool: 'LCM', meet_category: '',
   classification_category: '', classification: '', sub_classification: '',
+  participants: [],   // country ids (strings) going to the meet besides the host
+  pin_country: '',    // CUSTOM events: the one federation page this entry shows on
+}
+
+/* Participating federations: ticked countries get the meet on their own
+   federation page before any results exist. The host never appears in the
+   list — hosting already puts the meet on its page. */
+function ParticipantPicker({ countries, host, value, onChange, idBase }) {
+  // Arab + GCC federations only: those are the pages the meet can appear on.
+  // (Miller's Law: ~22 checkboxes instead of the full 242-country table.)
+  const list = countries.filter((c) => c.region !== 'OTHER' && String(c.id) !== String(host || ''))
+  const toggle = (id) => {
+    const s = String(id)
+    onChange(value.includes(s) ? value.filter((x) => x !== s) : [...value, s])
+  }
+  return (
+    <div className="field">
+      <label>Participating federations</label>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 4, maxHeight: 180, overflowY: 'auto', border: '1px solid var(--color-divider)', padding: 8 }}>
+        {list.map((c) => (
+          <label key={c.id} htmlFor={`${idBase}-${c.id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, minHeight: 28, cursor: 'pointer', fontWeight: 500 }}>
+            <input id={`${idBase}-${c.id}`} type="checkbox" checked={value.includes(String(c.id))} onChange={() => toggle(c.id)} />
+            {c.name}
+          </label>
+        ))}
+      </div>
+      <div className="micro">The meet shows on each ticked federation's page; the host country is on it already.</div>
+    </div>
+  )
 }
 
 // Classifications whose upcoming meets get automatic medal predictions
@@ -695,6 +729,9 @@ export default function Calendar() {
         if (newEvent.classification_category) fd.append('classification_category', newEvent.classification_category)
         if (newEvent.classification) fd.append('classification', newEvent.classification)
         if (newEvent.sub_classification) fd.append('sub_classification', newEvent.sub_classification)
+        // the host never doubles as a participant
+        newEvent.participants.filter((x) => x !== String(newEvent.country))
+          .forEach((x) => fd.append('participating_countries', x))
         fd.append('is_calendar_only', 'true')
         const champRes = await createChampionship(fd)
         championshipId = champRes.data.id
@@ -709,6 +746,8 @@ export default function Calendar() {
       }
       if (newEvent.end_date) payload.end_date = newEvent.end_date
       if (championshipId) payload.championship = championshipId
+      // CUSTOM entries can be pinned to one federation's page
+      if (!isMeetType && !isBirthday && newEvent.pin_country) payload.country = Number(newEvent.pin_country)
       const res = await createCalendarEvent(payload)
       setCalEvents((prev) => [...prev, res.data])
       loadMeets()
@@ -1199,12 +1238,25 @@ export default function Calendar() {
                   </select>
                 </div>
               </div>
+              <ParticipantPicker countries={countries} host={newEvent.country} idBase="cal-add-part"
+                value={newEvent.participants} onChange={(v) => setNewEvent({ ...newEvent, participants: v })} />
               {PREDICTABLE.has(classifications.find((c) => String(c.id) === String(newEvent.classification))?.name) && (
                 <div className="micro" style={{ color: 'var(--color-accent-800)' }}>
                   This meet will get automatic medal predictions on the Predictions page.
                 </div>
               )}
             </>
+          )}
+          {newEvent.event_type === 'CUSTOM' && (
+            <div className="field">
+              <label htmlFor="cal-f27">Federation (optional)</label>
+              <select id="cal-f27" className="select" aria-label="Federation" value={newEvent.pin_country}
+                onChange={(e) => setNewEvent({ ...newEvent, pin_country: e.target.value })}>
+                <option value="">None — calendar only</option>
+                {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <div className="micro">Also shows this event on that federation's page.</div>
+            </div>
           )}
           <div className="field">
             <label htmlFor="cal-f26">Description</label>

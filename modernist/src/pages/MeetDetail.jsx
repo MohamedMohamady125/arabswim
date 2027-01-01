@@ -664,7 +664,10 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
   const filteredEvents = useMemo(
     () => events.filter((e) => {
       if ((discipline === 'OW') !== (e.stroke === 'Open Water')) return false
-      return !genderFilter || e.gender === genderFilter
+      // Mixed relays are their own events ("4x100 M Medley Relay Mixed"):
+      // they stay listed under Men and Women instead of hiding behind a
+      // permanent Mixed tab that most events have no use for.
+      return !genderFilter || e.gender === genderFilter || e.gender === 'X'
     }),
     [events, genderFilter, discipline],
   )
@@ -1098,24 +1101,33 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
         {isExpanded && !isRelay && (splits.length > 0 || r.reaction_time) && (
           <tr style={{ background: 'var(--color-surface)' }}>
             <td colSpan={colCount} style={{ padding: '10px 12px' }}>
-              {/* one continuous strip — stays on a single line and scrolls
-                  sideways for long events instead of wrapping */}
-              <div style={{ overflowX: 'auto' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--color-divider)', background: 'var(--color-bg)' }}>
-                  {r.reaction_time && (
-                    <div style={{ padding: '4px 12px', textAlign: 'center', whiteSpace: 'nowrap', borderRight: splits.length > 0 ? '1px solid var(--color-divider)' : 'none', background: 'var(--color-accent-100)' }}>
-                      <div className="micro" style={{ fontSize: 11, marginBottom: 2, color: 'var(--color-accent-800)' }}>RT</div>
-                      <div className="asw-num" style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-accent-800)' }}>{Number(r.reaction_time).toFixed(2)}</div>
-                    </div>
-                  )}
-                  {splits.map((s, j) => (
-                    <div key={j} style={{ padding: '4px 12px', textAlign: 'center', whiteSpace: 'nowrap', borderRight: j < splits.length - 1 ? '1px solid var(--color-divider)' : 'none' }}>
-                      <div className="micro" style={{ fontSize: 11, marginBottom: 2 }}>{s.distance ? `${s.distance}m` : `#${j + 1}`}</div>
-                      <div className="asw-num" style={{ fontSize: 13, fontWeight: 700 }}>{s.time}</div>
-                    </div>
-                  ))}
+              {/* one continuous strip — fills the whole row (a lone floating
+                  box looks broken) and scrolls sideways for long events */}
+              {splits.length === 0 ? (
+                // reaction time alone: a full-width band, label and value on
+                // one line, never a tiny orphan box in an empty row
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '6px 12px', border: '1px solid var(--color-divider)', background: 'var(--color-accent-100)' }}>
+                  <span className="micro" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--color-accent-800)' }}>REACTION TIME</span>
+                  <span className="asw-num" style={{ fontSize: 14, fontWeight: 800, color: 'var(--color-accent-800)' }}>{Number(r.reaction_time).toFixed(2)}</span>
                 </div>
-              </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'stretch', minWidth: '100%', border: '1px solid var(--color-divider)', background: 'var(--color-bg)' }}>
+                    {r.reaction_time && (
+                      <div style={{ flex: '1 0 auto', padding: '4px 12px', textAlign: 'center', whiteSpace: 'nowrap', borderRight: '1px solid var(--color-divider)', background: 'var(--color-accent-100)' }}>
+                        <div className="micro" style={{ fontSize: 11, marginBottom: 2, color: 'var(--color-accent-800)' }}>RT</div>
+                        <div className="asw-num" style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-accent-800)' }}>{Number(r.reaction_time).toFixed(2)}</div>
+                      </div>
+                    )}
+                    {splits.map((s, j) => (
+                      <div key={j} style={{ flex: '1 0 auto', padding: '4px 12px', textAlign: 'center', whiteSpace: 'nowrap', borderRight: j < splits.length - 1 ? '1px solid var(--color-divider)' : 'none' }}>
+                        <div className="micro" style={{ fontSize: 11, marginBottom: 2 }}>{s.distance ? `${s.distance}m` : `#${j + 1}`}</div>
+                        <div className="asw-num" style={{ fontSize: 13, fontWeight: 700 }}>{s.time}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </td>
           </tr>
         )}
@@ -1204,6 +1216,10 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
         })()}
         <div className="am-resbar-opts">
         {(() => {
+          // Mixed relays live in the event list itself, so the Mixed tab only
+          // materialises while a mixed event is open (it is a state marker
+          // there, not a filter most events can use).
+          const onMixedEvent = selectedEvent?.gender === 'X' || genderFilter === 'X'
           const genderOptions = (() => {
             const has = (g) => events.some((e) => e.gender === g && (discipline === 'OW') === (e.stroke === 'Open Water'))
             if (isAllMode) {
@@ -1212,13 +1228,13 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
               if (has('F')) opts.push({ value: 'F_WOMEN', label: 'Women' })
               if (has('M')) opts.push({ value: 'M_BOYS', label: 'Boys' })
               if (has('F')) opts.push({ value: 'F_GIRLS', label: 'Girls' })
-              if (has('X')) opts.push({ value: 'X', label: 'Mixed' })
+              if (has('X') && onMixedEvent) opts.push({ value: 'X', label: 'Mixed' })
               return opts
             }
             return [
               { value: 'M', label: showingBoys ? 'Boys' : 'Men' },
               { value: 'F', label: showingBoys ? 'Girls' : 'Women' },
-              { value: 'X', label: 'Mixed' },
+              ...(onMixedEvent ? [{ value: 'X', label: 'Mixed' }] : []),
             ].filter((o) => has(o.value))
           })()
           if (genderOptions.length < 2) return null
@@ -1226,13 +1242,21 @@ function ResultsTab({ meetId, events, isNational, isAdmin, hasOpenPodium, hasDou
         <div className="am-resbar-seg" role="group" aria-label="Gender">
         <Seg
           options={genderOptions}
-          value={isAllMode ? `${genderFilter}_${ageView === 'boys' ? (genderFilter === 'M' ? 'BOYS' : 'GIRLS') : (genderFilter === 'M' ? 'MEN' : genderFilter === 'F' ? 'WOMEN' : '')}` : genderFilter}
+          value={onMixedEvent && selectedEvent?.gender === 'X' ? 'X'
+            : isAllMode ? `${genderFilter}_${ageView === 'boys' ? (genderFilter === 'M' ? 'BOYS' : 'GIRLS') : (genderFilter === 'M' ? 'MEN' : genderFilter === 'F' ? 'WOMEN' : '')}` : genderFilter}
           onChange={(v) => {
-            if (v === 'M_MEN') { setGenderFilter('M'); setAgeView('men') }
-            else if (v === 'F_WOMEN') { setGenderFilter('F'); setAgeView('men') }
-            else if (v === 'M_BOYS') { setGenderFilter('M'); setAgeView('boys') }
-            else if (v === 'F_GIRLS') { setGenderFilter('F'); setAgeView('boys') }
-            else { setGenderFilter(v); setAgeView('men') }
+            // leaving a mixed event via Men/Women: the mixed event is still in
+            // the target list, so land on that gender's first event explicitly
+            const jump = (g) => {
+              if (selectedEvent?.gender !== 'X') return
+              const tgt = events.find((e) => e.gender === g && (discipline === 'OW') === (e.stroke === 'Open Water'))
+              if (tgt) setEventKey(`${tgt.event_id}|${tgt.gender}`)
+            }
+            if (v === 'M_MEN') { setGenderFilter('M'); setAgeView('men'); jump('M') }
+            else if (v === 'F_WOMEN') { setGenderFilter('F'); setAgeView('men'); jump('F') }
+            else if (v === 'M_BOYS') { setGenderFilter('M'); setAgeView('boys'); jump('M') }
+            else if (v === 'F_GIRLS') { setGenderFilter('F'); setAgeView('boys'); jump('F') }
+            else { setGenderFilter(v); setAgeView('men'); if (v !== 'X') jump(v) }
           }}
         />
         </div>

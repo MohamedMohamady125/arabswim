@@ -548,13 +548,13 @@ function PosterCell({ row, col, nameMax = 96 }) {
     return <span style={{ fontSize: fitPx(row.country, 9.5, 38, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
-    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 16, 42, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
+    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 19, 62, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
   }
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
   }
   if (col.type === 'date' || /date|set on/i.test(col.label)) {
-    return <span className="asw-num" style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em' }}>{posterShortDate(row[col.key])}</span>
+    return <span className="asw-num" style={{ fontSize: fitPx(posterShortDate(row[col.key]), 11, 52, { weight: 700 }), fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>{posterShortDate(row[col.key])}</span>
   }
   // meets and other text: condensed caps like the template's MEET column,
   // clamped to two lines so every bar keeps the template's height
@@ -582,7 +582,7 @@ function posterColumns(columns) {
   return picked.length >= 3 ? picked : columns.slice(0, 6)
 }
 
-const POSTER_COL_WIDTH = { swimmer: null, time: 50, meet: 152, country: 48, date: 78, num: 46, text: 78 }
+const POSTER_COL_WIDTH = { swimmer: null, time: 70, meet: 132, country: 48, date: 64, num: 46, text: 78 }
 
 function posterColWidth(c) {
   return c.key === 'swimmer' || c.type === 'swimmer' ? null
@@ -603,10 +603,23 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
   // table scales down to fit; when shorter, it stretches to fill.
   const [fit, setFit] = useState(1)
   const [downloading, setDownloading] = useState(false)
+  // Phone preview: shrink the fixed 540px canvas to the viewport; export is
+  // taken from the canvas node itself, so the PNG stays 1080x1350.
+  const [previewScale, setPreviewScale] = useState(1)
+  const previewWrapRef = useRef(null)
+  useLayoutEffect(() => {
+    const update = () => {
+      const w = previewWrapRef.current?.clientWidth || window.innerWidth
+      setPreviewScale(Math.min(1, w / 540))
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
   // Free width the swimmer column really gets: 496px table minus the rank
   // column and every fixed column, minus cell padding, flag and gap
-  const nameMax = Math.max(60, 500 - 29 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
+  const nameMax = Math.max(60, 500 - 34 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
@@ -627,17 +640,19 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
   // the admin types one only when a poster needs it
   const [contextLine, setContextLine] = useState('')
 
-  // Two passes: content change resets to natural size, then the second pass
-  // measures the unscaled table against the frame and shrinks only if needed.
-  useLayoutEffect(() => { setFit(1) }, [rows, columns, headline, subtitle, asOfLine, contextLine])
+  // Two passes: fit 0 renders the table at its NATURAL height (no stretch, no
+  // scale) purely to measure it; the second pass compares that against the
+  // frame. Measuring a height:100% table returned inflated scrollHeights and
+  // shrank a 10-row poster to 0.69 with a dead band under it.
+  useLayoutEffect(() => { setFit(0) }, [rows, columns, headline, subtitle, asOfLine, contextLine])
   useLayoutEffect(() => {
-    if (fit !== 1) return
+    if (fit !== 0) return
     const f = frameRef.current
     const t = tableRef.current
     if (!f || !t) return
     const need = t.scrollHeight
     const avail = f.clientHeight
-    if (need > avail + 1) setFit(Math.max(0.6, avail / need))
+    setFit(need > avail + 1 ? Math.max(0.6, avail / need) : 1)
   }, [fit, rows, columns, headline, subtitle, asOfLine, contextLine])
 
   const download = async () => {
@@ -680,7 +695,11 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
           </label>
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'center', overflowX: 'auto' }}>
+      {/* On a phone the 540px canvas overflowed the viewport and the preview
+          was clipped: the preview scales down instead, the export stays 540. */}
+      <div ref={previewWrapRef} style={{ display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 540 * previewScale, height: 675 * previewScale, overflow: 'hidden', flex: 'none' }}>
+      <div style={{ transform: previewScale === 1 ? undefined : `scale(${previewScale})`, transformOrigin: 'top left' }}>
         {/* fixed 540px canvas: the exported file is identical on phone and laptop */}
         <div ref={canvasRef} style={{
           width: 540, minWidth: 540, boxSizing: 'border-box',
@@ -732,14 +751,17 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
               scale the table down so the poster never grows past 675 */}
           <div ref={frameRef} style={{ flex: 1, marginTop: 12, overflow: 'hidden' }}>
           <table ref={tableRef} style={{
-            width: fit === 1 ? '100%' : `${100 / fit}%`,
-            height: fit === 1 ? '100%' : undefined,
-            transform: fit === 1 ? undefined : `scale(${fit})`,
+            width: fit === 0 ? '100%' : `${100 / fit}%`,
+            // fit 0 = natural height (measuring). Otherwise 100/fit% so the
+            // scaled table lands exactly on the frame — no dead band below.
+            height: fit === 0 ? undefined : `${100 / fit}%`,
+            transform: fit === 0 || fit === 1 ? undefined : `scale(${fit})`,
+            visibility: fit === 0 ? 'hidden' : undefined,
             transformOrigin: 'top left',
             tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px',
           }}>
             <colgroup>
-              <col style={{ width: 29 }} />
+              <col style={{ width: 34 }} />
               {columns.map((c) => {
                 const w = posterColWidth(c)
                 return <col key={c.key} style={w ? { width: w } : undefined} />
@@ -751,7 +773,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
                   <th key={i} style={{
                     background: POSTER_NAVY, color: '#fff',
                     // each label shrinks to its own column so COUNTRY never clips
-                    fontSize: fitPx(h, 12.5, (i === 0 ? 29 : posterColWidth(columns[i - 1]) || 143) - 8, { weight: 800 }),
+                    fontSize: fitPx(h, 12.5, (i === 0 ? 34 : posterColWidth(columns[i - 1]) || 143) - 8, { weight: 800 }),
                     letterSpacing: '0.05em',
                     fontFamily: 'var(--font-heading)', fontWeight: 800,
                     padding: '12px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
@@ -763,7 +785,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className="asw-num" style={{ ...posterCell(), fontSize: 20, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px' }}>{i + 1}</td>
+                  <td className="asw-num" style={{ ...posterCell(), fontSize: 22, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px' }}>{i + 1}</td>
                   {columns.map((c, j) => (
                     <td key={c.key} style={{
                       ...posterCell(),
@@ -781,6 +803,8 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
           </table>
           </div>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   )

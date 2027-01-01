@@ -325,6 +325,9 @@ button.md-name:hover > span:first-child, a.md-name:hover > span:first-child { te
   .medals-table th.medal-col, .at-medals .medals-table th.medal-col { width: 14% !important; min-width: 0; }
   .medals-table th.medal-total-col, .at-medals .medals-table th.medal-total-col { width: 12% !important; min-width: 0; }
   .medals-table td:first-child:not([colspan]), .medals-table th:first-child { text-align: center !important; padding-right: 12px !important; }
+  /* quick-stats panels are ~360px wide, where 8% is 29px and the word "Rank"
+     bleeds into the Country header — give the column a floor there */
+  .qs-cols-3 .medals-table th:first-child { min-width: 48px !important; }
   .md-panel { text-align: left; }
   .md-row, .at-medals .md-row { grid-template-columns: minmax(0, 1fr) 14% 14% 14% 12%; }
 }

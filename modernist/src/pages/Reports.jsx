@@ -538,17 +538,17 @@ function PosterCell({ row, col, nameMax = 96 }) {
       <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
         {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0, flex: '1 1 0' }}>
-          {first && <span style={{ fontSize: fitPx(first, 10, nameMax, { weight: 600, min: 6.5 }), fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{first}</span>}
-          <span style={{ fontSize: fitPx(last || first, 13, nameMax, { min: 6.5 }), fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{last || first}</span>
+          {first && <span style={{ fontSize: fitPx(first, 12, nameMax, { weight: 600, min: 7 }), fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{first}</span>}
+          <span style={{ fontSize: fitPx(last || first, 18, nameMax, { min: 8 }), fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{last || first}</span>
         </span>
       </span>
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: fitPx(row.country, 9.5, 38, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: fitPx(row.country, 11, 40, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
-    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 19, 62, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
+    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 20, 62, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
   }
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
@@ -560,7 +560,7 @@ function PosterCell({ row, col, nameMax = 96 }) {
   // clamped to two lines so every bar keeps the template's height
   return (
     <span style={{
-      fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em',
+      fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em',
       color: 'rgba(255,255,255,0.92)', lineHeight: 1.25,
       display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
     }}>{cellValue(row, col)}</span>
@@ -617,9 +617,13 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
     return () => window.removeEventListener('resize', update)
   }, [])
   const columns = useMemo(() => posterColumns(allColumns), [allColumns])
-  // Free width the swimmer column really gets: 496px table minus the rank
-  // column and every fixed column, minus cell padding, flag and gap
-  const nameMax = Math.max(60, 500 - 34 - columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) - 16 - 28)
+  // Free width the swimmer column really gets: the fixed columns keep their
+  // px widths, so when the table widens to 100/fit% the swimmer column
+  // absorbs the whole surplus — nameMax must track that or names shrink
+  // inside a huge empty column. During the measure pass (fit 0) assume a
+  // typical 0.7 fit so row heights are measured with the final font sizes.
+  const fixedSum = 34 + columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) + 16 + 28
+  const nameMax = Math.max(60, (fit > 0 ? 500 / fit : 700) - fixedSum)
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''

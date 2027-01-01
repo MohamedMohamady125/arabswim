@@ -530,7 +530,34 @@ function splitName(full) {
   return [words.slice(0, i).join(' '), words.slice(i).join(' ')]
 }
 
-function PosterCell({ row, col, nameMax = 96 }) {
+// One font size per column, shared by every row: the largest size at which
+// the column's LONGEST value still fits. Per-cell fitting gave each row its
+// own size and the poster looked ragged.
+function posterSizes(rows, columns, nameMax) {
+  const s = { first: 12, last: 18 }
+  for (const r of rows) {
+    const [f, l] = splitName(r.swimmer || '')
+    if (f) s.first = Math.min(s.first, fitPx(f, 12, nameMax, { weight: 600, min: 7 }))
+    const nm = l || f
+    if (nm) s.last = Math.min(s.last, fitPx(nm, 18, nameMax, { min: 8 }))
+  }
+  for (const c of columns) {
+    if (c.key === 'swimmer' || c.type === 'swimmer') continue
+    const isDate = c.type === 'date' || /date|set on/i.test(c.label)
+    const spec = c.type === 'country' ? [11, 40, { weight: 700 }]
+      : c.align === 'time' ? [20, 62, { weight: 800 }]
+      : isDate ? [11, 52, { weight: 700 }]
+      : null
+    if (!spec) continue
+    s[c.key] = rows.reduce((m, r) => {
+      const v = isDate ? posterShortDate(r[c.key]) : c.type === 'country' ? r.country : cellValue(r, c)
+      return v ? Math.min(m, fitPx(String(v), spec[0], spec[1], spec[2])) : m
+    }, spec[0])
+  }
+  return s
+}
+
+function PosterCell({ row, col, nameMax = 96, sizes = {} }) {
   // swimmer: flag + first name small over SURNAME bold, like the template
   if (col.key === 'swimmer' || col.type === 'swimmer') {
     const [first, last] = splitName(row.swimmer || cellValue(row, col))
@@ -538,23 +565,23 @@ function PosterCell({ row, col, nameMax = 96 }) {
       <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
         {row.country_code != null && <Flag code={row.country_code} name={row.country || ''} />}
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15, minWidth: 0, flex: '1 1 0' }}>
-          {first && <span style={{ fontSize: fitPx(first, 12, nameMax, { weight: 600, min: 7 }), fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{first}</span>}
-          <span style={{ fontSize: fitPx(last || first, 18, nameMax, { min: 8 }), fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{last || first}</span>
+          {first && <span style={{ fontSize: sizes.first || 12, fontWeight: 600, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{first}</span>}
+          <span style={{ fontSize: sizes.last || 18, fontWeight: 800, color: '#fff', textTransform: 'uppercase', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{last || first}</span>
         </span>
       </span>
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: fitPx(row.country, 11, 40, { weight: 700 }), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: sizes[col.key] || 11, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
-    return <span className="asw-num" style={{ fontSize: fitPx(cellValue(row, col), 20, 62, { weight: 800 }), fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
+    return <span className="asw-num" style={{ fontSize: sizes[col.key] || 20, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
   }
   if (col.align === 'num') {
     return <span className="asw-num" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{cellValue(row, col)}</span>
   }
   if (col.type === 'date' || /date|set on/i.test(col.label)) {
-    return <span className="asw-num" style={{ fontSize: fitPx(posterShortDate(row[col.key]), 11, 52, { weight: 700 }), fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>{posterShortDate(row[col.key])}</span>
+    return <span className="asw-num" style={{ fontSize: sizes[col.key] || 11, fontWeight: 700, color: 'rgba(255,255,255,0.92)', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>{posterShortDate(row[col.key])}</span>
   }
   // meets and other text: condensed caps like the template's MEET column,
   // clamped to two lines so every bar keeps the template's height
@@ -624,6 +651,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
   // typical 0.7 fit so row heights are measured with the final font sizes.
   const fixedSum = 34 + columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) + 16 + 28
   const nameMax = Math.max(60, (fit > 0 ? 500 / fit : 700) - fixedSum)
+  const cellSizes = useMemo(() => posterSizes(rows, columns, nameMax), [rows, columns, nameMax])
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
@@ -798,7 +826,7 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
                       ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
                       ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
                     }}>
-                      <PosterCell row={r} col={c} nameMax={nameMax} />
+                      <PosterCell row={r} col={c} nameMax={nameMax} sizes={cellSizes} />
                     </td>
                   ))}
                 </tr>

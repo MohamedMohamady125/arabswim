@@ -3691,11 +3691,15 @@ export default function MeetDetail() {
   const isNational = ['National', 'Other'].includes(meet.classification_name)
   const events = stats?.events || []
 
-  // Live mode: meet is currently happening (today is within date range)
+  // Live mode: meet is currently happening (today is within date range).
+  // The date-window fallback applies only to calendar-born meets still waiting
+  // for session uploads (is_calendar_only): a meet whose full results were
+  // imported is promoted off that flag, so it gets the normal Overview/Results
+  // tabs at once instead of the day-by-day live view.
   const meetStart = meet.date ? new Date(meet.date + 'T00:00:00') : null
   const meetEnd = meet.end_date ? new Date(meet.end_date + 'T00:00:00') : meetStart
   const today = siteToday()
-  const isLiveMode = meet.is_live || (!meet.live_closed && meetStart && meetEnd && today >= meetStart && today <= new Date(meetEnd.getTime() + 86400000))
+  const isLiveMode = meet.is_live || (meet.is_calendar_only && !meet.live_closed && meetStart && meetEnd && today >= meetStart && today <= new Date(meetEnd.getTime() + 86400000))
   // Meet is finished: last day has passed
   const isFinished = meetEnd && today > new Date(meetEnd.getTime() + 86400000)
 

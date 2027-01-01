@@ -3645,7 +3645,12 @@ export default function MeetDetail() {
   const tab = ['results', 'program', 'medals', 'records', 'pbs', 'top', 'statistics', 'improved', 'gallery'].includes(rawTab) ? rawTab : 'statistics'
   // Meet-wide "Arab only" toggle: carried in the URL so it survives tab
   // switches and deep links; every tab's fetch passes it to the API.
-  const arabOnly = searchParams.get('arab') === '1'
+  // Meets whose whole field is Arab (Arab, GCC, National and Regional
+  // classifications) get no switch — "Arab swimmers" would equal "All
+  // swimmers" there. A double-podium national meet keeps it: that flag
+  // exists precisely because foreign guests swim it.
+  const domesticField = !!meet && ['Arab', 'GCC', 'National', 'Regional'].includes(meet.classification_name) && !meet.has_double_podium
+  const arabOnly = searchParams.get('arab') === '1' && !domesticField
   const arabParam = arabOnly ? { arab: 1 } : undefined
   const setTab = (t) => setSearchParams({ tab: t, ...(arabOnly ? { arab: '1' } : {}) }, { replace: true })
   const setArab = (on) => setSearchParams({ tab: rawTab, ...(on ? { arab: '1' } : {}) }, { replace: true })
@@ -3864,12 +3869,14 @@ export default function MeetDetail() {
           {/* Von Restorff + Fitts's Law: the meet-wide scope is one big, full-
               width two-button switch above the tabs (per boss template), not a
               small toggle tucked in the tab row. Left = everyone, right = Arab. */}
-          <div className="meet-scope-switch">
-            <button type="button" className={`meet-scope-btn${!arabOnly ? ' is-active' : ''}`}
-              aria-pressed={!arabOnly} onClick={() => setArab(false)}>All swimmers</button>
-            <button type="button" className={`meet-scope-btn${arabOnly ? ' is-active' : ''}`}
-              aria-pressed={arabOnly} onClick={() => setArab(true)}>Arab swimmers</button>
-          </div>
+          {!domesticField && (
+            <div className="meet-scope-switch">
+              <button type="button" className={`meet-scope-btn${!arabOnly ? ' is-active' : ''}`}
+                aria-pressed={!arabOnly} onClick={() => setArab(false)}>All swimmers</button>
+              <button type="button" className={`meet-scope-btn${arabOnly ? ' is-active' : ''}`}
+                aria-pressed={arabOnly} onClick={() => setArab(true)}>Arab swimmers</button>
+            </div>
+          )}
 
           {/* Normal mode: full tabs */}
           <div className="rule-b tabbar tabbar-sticky am-tabbar" style={{ padding: '16px 32px', overflowX: 'auto' }}>

@@ -49,6 +49,7 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
     description: '', phone: '', email: '', website: '', instagram_url: '', address: '',
   })
   const [logo, setLogo] = useState(null)
+  const [banner, setBanner] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [clubs, setClubs] = useState([])
@@ -96,6 +97,7 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
       const fd = new FormData()
       for (const [k, v] of Object.entries(form)) fd.append(k, typeof v === 'string' ? v.trim() : v)
       if (logo) fd.append('logo', logo)
+      if (banner) fd.append('banner', banner)
       // Always send the membership (empty clears it) so the picker fully drives it
       if (form.country) fd.append('clubs_csv', clubIds.join(','))
       if (zone?.id) await updateZone(zone.id, fd)
@@ -146,6 +148,7 @@ export function ZoneModal({ zone, countries = [], onClose, onSaved }) {
       )}
       <Fld label="Description"><textarea className="input" rows={3} style={{ width: '100%', resize: 'vertical' }} value={form.description} onChange={set('description')} /></Fld>
       <Fld label="Logo"><CropUpload kind="logo" current={zone?.logo} onChange={setLogo} />{logo && <div style={{ fontSize: 12, color: 'var(--asw-fast)', marginTop: 4 }}>Logo ready ✓</div>}</Fld>
+      <Fld label="Cover photo"><CropUpload kind="cover" current={zone?.banner} onChange={setBanner} />{banner && <div style={{ fontSize: 12, color: 'var(--asw-fast)', marginTop: 4 }}>Cover ready ✓</div>}</Fld>
       {err && <div role="alert" style={{ color: 'var(--asw-slow)', fontSize: 12, marginTop: 6 }}>{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 16 }}>
         {zone?.id ? (

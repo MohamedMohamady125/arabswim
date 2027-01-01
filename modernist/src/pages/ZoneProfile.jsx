@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Phone, Mail, Globe, AtSign, MapPin, Pencil } from 'lucide-react'
+import { Phone, Mail, Globe, MapPin } from 'lucide-react'
 import {
   getZoneProfile, getZoneMedals, getZoneRecords, getZoneStats,
   getZoneRanking, getZoneTimes, getZones,
@@ -13,7 +13,9 @@ import Flag from '../components/Flag'
 import Pic from '../components/Pic'
 import { PageHead, Loading, Empty, Seg } from '../components/ui'
 import MedalStandings from '../components/MedalStandings'
-import { DepthTab, RecordsTab } from '../components/team/TeamWidgets'
+import SocialLinks from '../components/SocialLinks'
+import { FedHeroPhoto } from './CountryProfile'
+import { ClubLogo, DepthTab, RecordsTab } from '../components/team/TeamWidgets'
 import { PredictionTab, ProgressionTab } from '../components/team/TeamOutlook'
 import { StatisticsTab, CompareTab } from './TeamDetail'
 import TrainingCalendar from '../components/TrainingCalendar'
@@ -32,16 +34,6 @@ const REC_TYPE_LABELS = { NATIONAL: 'National', ARAB: 'Arab', GCC: 'GCC', AFRICA
 const REC_TYPE_ORDER = ['NATIONAL', 'ARAB', 'GCC', 'AFRICAN', 'ASIAN', 'MEDITERRANEAN', 'ISLAMIC', 'WORLD', 'OLYMPIC']
 const REC_TYPE_COLORS = { NATIONAL: 'var(--color-accent-800)', ARAB: 'var(--asw-gold)', GCC: 'var(--color-accent-700)', AFRICAN: 'var(--color-accent-600)', ASIAN: 'var(--color-accent-500)', MEDITERRANEAN: 'var(--color-accent-400)', ISLAMIC: 'var(--color-accent-300)', WORLD: 'var(--color-accent-900)', OLYMPIC: 'var(--color-accent-900)' }
 const list = (d) => (Array.isArray(d) ? d : d?.results || [])
-
-function Contact({ href, icon: Icon, label }) {
-  if (!href) return null
-  return (
-    <a href={href} target="_blank" rel="noreferrer" title={label} aria-label={label}
-      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 34, border: '1px solid var(--color-divider)', color: 'var(--color-text)' }}>
-      <Icon size={14} />
-    </a>
-  )
-}
 
 function StatTile({ n, label }) {
   return (
@@ -152,37 +144,64 @@ export default function ZoneProfile() {
   if (failed || !zone) return <Empty label="Zone not found" hint="It may have been removed." />
 
   const website = zone.website ? (/^https?:\/\//i.test(zone.website) ? zone.website : `https://${zone.website}`) : ''
-  const ig = zone.instagram_url ? (/^https?:\/\//i.test(zone.instagram_url) ? zone.instagram_url : `https://instagram.com/${String(zone.instagram_url).replace(/^@/, '')}`) : ''
 
   return (
     <div className="ap-list">
       <PageHead title={zone.name} />
 
-      {/* Hero */}
-      <div style={{ position: 'relative' }}>
-        <div style={{ height: 160, background: 'var(--color-accent-100)', overflow: 'hidden' }}>
-          {zone.banner && <Pic kind="banner" w={1200} src={zone.banner} />}
-        </div>
-        <div className="pad" style={{ display: 'flex', alignItems: 'flex-end', gap: 16, marginTop: -44 }}>
-          <span style={{ width: 88, height: 88, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, border: '3px solid #fff', background: 'var(--color-accent-100)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Pic kind="logo" round w={176} src={zone.logo} fallback={<span className="ap-initials-fill" style={{ fontSize: 24 }}>{acr(zone.name)}</span>} />
-          </span>
-          <div style={{ flex: 1, minWidth: 0, paddingBottom: 6 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--color-accent-800)' }}>{zone.name}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, fontSize: 13, color: 'var(--color-neutral-800)' }}>
-              {zone.country_detail && <Flag code={zone.country_detail.code} name={zone.country_detail.name} />}
-              <span>{[zone.country_detail?.name, zone.founded_year ? `est. ${zone.founded_year}` : null].filter(Boolean).join(' · ')}</span>
+      {/* ===== zone header =====
+          Jakob's Law: the exact club/academy hero — navy band, the crest as the
+          largest element (Von Restorff), name beside it, placing facts on one
+          line, contact links and socials under the name. */}
+      <header className="th-hero">
+        {zone.logo && !zone.banner && !roster.some((s) => s.photo) && (
+          <div className="th-hero-mark" aria-hidden="true"><Pic kind="logo" round w={512} src={zone.logo} /></div>
+        )}
+        <FedHeroPhoto
+          candidates={zone.banner ? [zone.banner] : roster.map((s) => s.photo)}
+          extras={zone.banner ? [] : [...articles.map((a) => a?.cover_image), ...albums.map((a) => a?.cover)].filter(Boolean)}
+        />
+        <div className="th-hero-in">
+          <ClubLogo src={zone.logo} name={zone.name} ring="var(--color-surface)" size={148} />
+          <div className="th-hero-main">
+            <div className="th-hero-kicker">Swimming zone</div>
+            <h1 className="th-hero-name" style={(zone.name || '').length > 25 ? { fontSize: 'clamp(22px, 3.4vw, 34px)' } : undefined}>{zone.name}</h1>
+            <div className="th-hero-meta">
+              {zone.country_detail && (
+                <span className="th-hero-country"><Flag code={zone.country_detail.code} name={zone.country_detail.name} />{zone.country_detail.name}</span>
+              )}
+              {zone.address && <span>{zone.address}</span>}
+              {zone.founded_year ? <span className="asw-num">Est. {zone.founded_year}</span> : null}
             </div>
+            {(website || zone.phone || zone.email) && (
+              <div className="th-hero-links">
+                {website && (
+                  <a className="th-hero-link" target="_blank" rel="noreferrer" href={website}>
+                    <Globe size={13} aria-hidden="true" />
+                    {zone.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                  </a>
+                )}
+                {zone.phone && (
+                  <a className="th-hero-link asw-num" href={`tel:${String(zone.phone).replace(/[^+\d]/g, '')}`}>
+                    <Phone size={13} aria-hidden="true" />
+                    {zone.phone}
+                  </a>
+                )}
+                {zone.email && (
+                  <a className="th-hero-link" href={`mailto:${zone.email}`}>
+                    <Mail size={13} aria-hidden="true" />
+                    {zone.email}
+                  </a>
+                )}
+              </div>
+            )}
+            <SocialLinks source={zone} name={zone.name} style={{ marginTop: 14 }} />
           </div>
-          <div style={{ display: 'flex', gap: 6, paddingBottom: 6 }}>
-            <Contact href={zone.phone ? `tel:${zone.phone}` : ''} icon={Phone} label="Phone" />
-            <Contact href={zone.email ? `mailto:${zone.email}` : ''} icon={Mail} label="Email" />
-            <Contact href={website} icon={Globe} label="Website" />
-            <Contact href={ig} icon={AtSign} label="Instagram" />
-            {isAdmin && <button className="btn btn-secondary" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => setEditing(true)}><Pencil size={13} /> Edit</button>}
-          </div>
+          {isAdmin && (
+            <button type="button" className="btn th-hero-edit" onClick={() => setEditing(true)}>Edit zone</button>
+          )}
         </div>
-      </div>
+      </header>
 
       <div className="pad" style={{ marginTop: 8 }}>
         <Seg tabs options={tabs.map(([v, l]) => ({ value: v, label: l }))} value={tab} onChange={setTab} />

@@ -533,7 +533,7 @@ function splitName(full) {
 // One font size per column, shared by every row: the largest size at which
 // the column's LONGEST value still fits. Per-cell fitting gave each row its
 // own size and the poster looked ragged.
-function posterSizes(rows, columns, nameMax) {
+function posterSizes(rows, columns, nameMax, colScale = 1) {
   const s = { first: 12, last: 18 }
   for (const r of rows) {
     const [f, l] = splitName(r.swimmer || '')
@@ -544,9 +544,10 @@ function posterSizes(rows, columns, nameMax) {
   for (const c of columns) {
     if (c.key === 'swimmer' || c.type === 'swimmer') continue
     const isDate = c.type === 'date' || /date|set on/i.test(c.label)
-    const spec = c.type === 'country' ? [11, 40, { weight: 700 }]
-      : c.align === 'time' ? [20, 62, { weight: 800 }]
-      : isDate ? [11, 52, { weight: 700 }]
+    // inner width = the column's scaled width minus its cell padding
+    const spec = c.type === 'country' ? [13, 56 * colScale - 14, { weight: 700 }]
+      : c.align === 'time' ? [20, 70 * colScale - 16, { weight: 800 }]
+      : isDate ? [11, 64 * colScale - 12, { weight: 700 }]
       : null
     if (!spec) continue
     s[c.key] = rows.reduce((m, r) => {
@@ -572,7 +573,7 @@ function PosterCell({ row, col, nameMax = 96, sizes = {} }) {
     )
   }
   if (col.type === 'country') {
-    return <span style={{ fontSize: sizes[col.key] || 11, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
+    return <span style={{ fontSize: sizes[col.key] || 13, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap' }}>{row.country || '—'}</span>
   }
   if (col.align === 'time') {
     return <span className="asw-num" style={{ fontSize: sizes[col.key] || 20, fontWeight: 800, color: '#fff', letterSpacing: '0.01em' }}>{cellValue(row, col)}</span>
@@ -609,7 +610,7 @@ function posterColumns(columns) {
   return picked.length >= 3 ? picked : columns.slice(0, 6)
 }
 
-const POSTER_COL_WIDTH = { swimmer: null, time: 70, meet: 132, country: 48, date: 64, num: 46, text: 78 }
+const POSTER_COL_WIDTH = { swimmer: null, time: 70, meet: 124, country: 56, date: 64, num: 46, text: 78 }
 
 function posterColWidth(c) {
   return c.key === 'swimmer' || c.type === 'swimmer' ? null
@@ -649,9 +650,13 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
   // absorbs the whole surplus — nameMax must track that or names shrink
   // inside a huge empty column. During the measure pass (fit 0) assume a
   // typical 0.7 fit so row heights are measured with the final font sizes.
-  const fixedSum = 34 + columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0) + 16 + 28
-  const nameMax = Math.max(60, (fit > 0 ? 500 / fit : 700) - fixedSum)
-  const cellSizes = useMemo(() => posterSizes(rows, columns, nameMax), [rows, columns, nameMax])
+  // Columns are laid out as PERCENTAGES of the 500px design width, so when
+  // the table widens to 100/fit% every column grows in proportion — the
+  // swimmer column no longer swallows the whole surplus and leaves a gap.
+  const fixedCols = columns.reduce((s, c) => s + (posterColWidth(c) || 0), 0)
+  const tableW = fit > 0 ? 500 / fit : 700
+  const nameMax = Math.max(60, tableW * ((500 - 34 - fixedCols) / 500) - 16 - 28)
+  const cellSizes = useMemo(() => posterSizes(rows, columns, nameMax, tableW / 500), [rows, columns, nameMax, tableW])
 
   // Subtitle like "MEN'S 50 M FREESTYLE  [LCM]" when the filters carry it
   const gender = values?.gender === 'F' ? "WOMEN'S" : values?.gender === 'M' ? "MEN'S" : ''
@@ -793,10 +798,12 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
             tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px',
           }}>
             <colgroup>
-              <col style={{ width: 34 }} />
+              {/* percent of the 500px design width: columns keep their
+                  proportions when the table is widened to 100/fit% */}
+              <col style={{ width: `${34 / 5}%` }} />
               {columns.map((c) => {
                 const w = posterColWidth(c)
-                return <col key={c.key} style={w ? { width: w } : undefined} />
+                return <col key={c.key} style={w ? { width: `${w / 5}%` } : undefined} />
               })}
             </colgroup>
             <thead>

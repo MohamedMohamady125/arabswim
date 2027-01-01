@@ -142,7 +142,8 @@
   .perf-tier { flex-wrap: wrap; row-gap: 2px; }
   .perf-tier-label { min-width: 0; }
   .perf-tier-next { order: 5; flex: 1 1 100%; padding-left: 64px; }
-  .prof-bar-label { flex-basis: 104px; }
+  /* 118px fits "Individual Medley", the longest stroke label, without an ellipsis */
+  .prof-bar-label { flex-basis: 118px; }
 }
 
 /* club Highlights card: titles wrap only when they must, and are never cut with an ellipsis */

@@ -90,7 +90,9 @@ export default function MedalStandings({
         <table className="medals-table" style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
           <thead style={{ background: '#fff' }}>
             <tr>
-              <th aria-label="Rank" style={{ ...th, textAlign: 'left', width: 32, paddingRight: 4 }}><span className="hide-mobile">Rank</span><span className="show-mobile-inline">#</span></th>
+              {/* 48px: the word "Rank" needs the room on desktop, or it runs
+                  straight into the Country header as one word */}
+              <th aria-label="Rank" style={{ ...th, textAlign: 'left', width: 48, paddingRight: 8 }}><span className="hide-mobile">Rank</span><span className="show-mobile-inline">#</span></th>
               <th style={{ ...th, textAlign: 'left' }}>{entityHeader}</th>
               {medalTh('var(--wa-gold-head)', 'Gold', 'GOLD')}
               {medalTh('var(--wa-silver-head)', 'Silver', 'SILVER')}

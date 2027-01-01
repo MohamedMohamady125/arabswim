@@ -5,7 +5,7 @@ import { getRankings } from '../api/rankings'
 import { getEvents } from '../api/core'
 import Flag from '../components/Flag'
 import { PageHead, Loading, Empty } from '../components/ui'
-import { mediaUrl, poolLabel, nameInitials, formatPoints } from '../utils'
+import { mediaUrl, poolLabel, nameInitials, formatPoints, formatTime } from '../utils'
 import Pic from '../components/Pic'
 
 const MAX = 5
@@ -318,7 +318,9 @@ export default function Compare() {
             const [a, b] = data.swimmers
             const timeCell = (pb, won, side) => (
               <div className={`vs-${side} asw-time ${won ? 'vs-win' : ''}`} style={{ fontSize: 16, fontWeight: won ? 800 : 700 }}>
-                {pb?.best_time || <span className="text-muted">—</span>}
+                {/* a PB can carry best_cs without a best_time string; format the
+                    centiseconds then, so a dash never faces a computed gap */}
+                {pb?.best_time || (pb?.best_cs != null ? formatTime(pb.best_cs) : <span className="text-muted">—</span>)}
               </div>
             )
             // Serial Position + Peak-End: the verdict (events won) leads the board

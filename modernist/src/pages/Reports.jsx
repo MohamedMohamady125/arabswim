@@ -534,20 +534,24 @@ function splitName(full) {
 // the column's LONGEST value still fits. Per-cell fitting gave each row its
 // own size and the poster looked ragged.
 function posterSizes(rows, columns, nameMax, colScale = 1) {
+  // 12px slack: html-to-image embeds fonts with slightly wider metrics than
+  // the canvas measurement, and a name sized to the exact pixel gets clipped
+  // in the exported PNG
+  const nameW = Math.max(40, nameMax - 12)
   const s = { first: 12, last: 18 }
   for (const r of rows) {
     const [f, l] = splitName(r.swimmer || '')
-    if (f) s.first = Math.min(s.first, fitPx(f, 12, nameMax, { weight: 600, min: 7 }))
+    if (f) s.first = Math.min(s.first, fitPx(f, 12, nameW, { weight: 600, min: 7 }))
     const nm = l || f
-    if (nm) s.last = Math.min(s.last, fitPx(nm, 18, nameMax, { min: 8 }))
+    if (nm) s.last = Math.min(s.last, fitPx(nm, 18, nameW, { min: 8 }))
   }
   for (const c of columns) {
     if (c.key === 'swimmer' || c.type === 'swimmer') continue
     const isDate = c.type === 'date' || /date|set on/i.test(c.label)
     // inner width = the column's scaled width minus its cell padding
-    const spec = c.type === 'country' ? [13, 56 * colScale - 14, { weight: 700 }]
-      : c.align === 'time' ? [20, 70 * colScale - 16, { weight: 800 }]
-      : isDate ? [11, 64 * colScale - 12, { weight: 700 }]
+    const spec = c.type === 'country' ? [13, 50 * colScale - 14, { weight: 700 }]
+      : c.align === 'time' ? [20, 66 * colScale - 16, { weight: 800 }]
+      : isDate ? [11, 58 * colScale - 12, { weight: 700 }]
       : null
     if (!spec) continue
     s[c.key] = rows.reduce((m, r) => {
@@ -610,7 +614,7 @@ function posterColumns(columns) {
   return picked.length >= 3 ? picked : columns.slice(0, 6)
 }
 
-const POSTER_COL_WIDTH = { swimmer: null, time: 70, meet: 124, country: 56, date: 64, num: 46, text: 78 }
+const POSTER_COL_WIDTH = { swimmer: null, time: 66, meet: 108, country: 50, date: 58, num: 46, text: 78 }
 
 function posterColWidth(c) {
   return c.key === 'swimmer' || c.type === 'swimmer' ? null
@@ -787,59 +791,55 @@ function AnswerPoster({ report, rows, columns: allColumns, meta, values, events,
           {/* flex: 1 frame — few rows stretch to fill the 4:5 canvas, many rows
               scale the table down so the poster never grows past 675 */}
           <div ref={frameRef} style={{ flex: 1, marginTop: 12, overflow: 'hidden' }}>
-          <table ref={tableRef} style={{
+          {/* Flex rows, NOT a table: html-to-image broke each <td>'s navy
+              background into separate blocks with white seams in the export.
+              One pill background per row div cannot seam. */}
+          <div ref={tableRef} style={{
             width: fit === 0 ? '100%' : `${100 / fit}%`,
             // fit 0 = natural height (measuring). Otherwise 100/fit% so the
-            // scaled table lands exactly on the frame — no dead band below.
+            // scaled rows land exactly on the frame — no dead band below.
             height: fit === 0 ? undefined : `${100 / fit}%`,
             transform: fit === 0 || fit === 1 ? undefined : `scale(${fit})`,
             visibility: fit === 0 ? 'hidden' : undefined,
             transformOrigin: 'top left',
-            tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 8px',
+            display: 'flex', flexDirection: 'column', gap: 8,
           }}>
-            <colgroup>
-              {/* percent of the 500px design width: columns keep their
-                  proportions when the table is widened to 100/fit% */}
-              <col style={{ width: `${34 / 5}%` }} />
-              {columns.map((c) => {
-                const w = posterColWidth(c)
-                return <col key={c.key} style={w ? { width: `${w / 5}%` } : undefined} />
-              })}
-            </colgroup>
-            <thead>
-              <tr>
-                {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i, arr) => (
-                  <th key={i} style={{
-                    background: POSTER_NAVY, color: '#fff',
-                    // each label shrinks to its own column so COUNTRY never clips
-                    fontSize: fitPx(h, 12.5, (i === 0 ? 34 : posterColWidth(columns[i - 1]) || 143) - 8, { weight: 800 }),
-                    letterSpacing: '0.05em',
-                    fontFamily: 'var(--font-heading)', fontWeight: 800,
-                    padding: '12px 3px', whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: POSTER_BAR_SHADOW,
-                    borderRadius: i === 0 ? '9px 0 0 9px' : i === arr.length - 1 ? '0 9px 9px 0' : 0,
-                  }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  <td className="asw-num" style={{ ...posterCell(), fontSize: 22, fontWeight: 800, color: '#fff', borderRadius: '9px 0 0 9px' }}>{i + 1}</td>
-                  {columns.map((c, j) => (
-                    <td key={c.key} style={{
-                      ...posterCell(),
-                      borderLeft: '1px solid rgba(255,255,255,0.16)',
-                      ...(c.key === 'swimmer' || c.type === 'swimmer' ? { textAlign: 'left', paddingLeft: 10, overflow: 'hidden' } : {}),
-                      ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
-                      ...(j === columns.length - 1 ? { borderRadius: '0 9px 9px 0' } : {}),
-                    }}>
-                      <PosterCell row={r} col={c} nameMax={nameMax} sizes={cellSizes} />
-                    </td>
-                  ))}
-                </tr>
+            <div style={{ display: 'flex', alignItems: 'stretch', background: POSTER_NAVY, borderRadius: 9, boxShadow: POSTER_BAR_SHADOW, flex: 'none' }}>
+              {['RK', ...columns.map((c) => c.label.toUpperCase())].map((h, i) => (
+                <div key={i} style={{
+                  ...posterColFlex(i === 0 ? null : columns[i - 1]),
+                  color: '#fff',
+                  // each label shrinks to its own column so COUNTRY never clips
+                  fontSize: fitPx(h, 12.5, (i === 0 ? 34 : posterColWidth(columns[i - 1]) || 143) - 8, { weight: 800 }),
+                  letterSpacing: '0.05em',
+                  fontFamily: 'var(--font-heading)', fontWeight: 800,
+                  padding: '12px 3px', whiteSpace: 'nowrap', overflow: 'hidden',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>{h}</div>
               ))}
-            </tbody>
-          </table>
+            </div>
+            {rows.map((r, i) => (
+              <div key={i} style={{
+                display: 'flex', alignItems: 'stretch', background: POSTER_NAVY, borderRadius: 9, boxShadow: POSTER_BAR_SHADOW,
+                // measure pass (fit 0) needs the row's NATURAL height: with
+                // flex-basis 0 every row measures 0 tall and fit stays 1
+                flex: fit === 0 ? '0 0 auto' : '1 1 0', minHeight: 0,
+              }}>
+                <div className="asw-num" style={{ ...posterCell(), ...posterColFlex(null), fontSize: 22, fontWeight: 800, color: '#fff' }}>{i + 1}</div>
+                {columns.map((c, j) => (
+                  <div key={c.key} style={{
+                    ...posterCell(),
+                    ...posterColFlex(c),
+                    borderLeft: '1px solid rgba(255,255,255,0.16)',
+                    ...(c.key === 'swimmer' || c.type === 'swimmer' ? { justifyContent: 'flex-start', textAlign: 'left', paddingLeft: 10 } : {}),
+                    ...(/meet|championship/i.test(c.label) ? { whiteSpace: 'normal' } : {}),
+                  }}>
+                    <PosterCell row={r} col={c} nameMax={nameMax} sizes={cellSizes} />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
           </div>
         </div>
       </div>
@@ -855,13 +855,21 @@ function notifyPosterError() {
 }
 
 function posterCell() {
+  // background and shadow live on the ROW div: per-cell backgrounds came out
+  // of html-to-image with white seams between the columns
   return {
-    background: POSTER_NAVY,
     color: 'rgba(255,255,255,0.92)',
     padding: '8px 6px', whiteSpace: 'nowrap', overflow: 'hidden',
-    boxShadow: POSTER_BAR_SHADOW,
-    textAlign: 'center', verticalAlign: 'middle',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
   }
+}
+
+// Flex sizing for one poster column: fixed columns keep their share of the
+// 500px design width, the swimmer column (and the rank column via null→34px)
+// takes what the design gives it at any table width.
+function posterColFlex(c) {
+  const w = c ? posterColWidth(c) : 34
+  return w ? { flex: `0 0 ${w / 5}%`, minWidth: 0, boxSizing: 'border-box' } : { flex: '1 1 0', minWidth: 0, boxSizing: 'border-box' }
 }
 
 /* ── The wizard page ────────────────────────────────────────────────── */

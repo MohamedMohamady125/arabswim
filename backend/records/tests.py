@@ -489,3 +489,48 @@ class StandardDistanceGuardTests(_Fixture):
         ids = set(nonstandard_records_qs().values_list('id', flat=True))
         self.assertIn(bad.id, ids)
         self.assertNotIn(good.id, ids)
+
+
+class NonStandardEntryPathsBlockedTests(_Fixture):
+    """The hand-entry API and the Excel import both refuse a non-standard
+    event (25 m etc.) — a 25 m swim can never enter a record book."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        self.admin = get_user_model().objects.create_superuser('boss2', 'b2@example.com', 'pw')
+        self.api = APIClient()
+        self.api.force_authenticate(self.admin)
+        self.e25 = Event.objects.create(name='25 M Freestyle', distance=25,
+                                        stroke='Freestyle', sort_order=0)
+
+    def test_hand_entered_25m_record_rejected(self):
+        r = self.api.post('/api/v1/records/', {
+            'swimmer': self.swimmer.id, 'event': self.e25.id,
+            'record_type': 'ARAB', 'pool': 'SCM',
+            'time_centiseconds': 1200, 'result_date': '2026-03-01',
+        }, format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('event', r.json())
+        self.assertFalse(Record.objects.filter(event=self.e25).exists())
+
+    def test_excel_import_25m_row_rejected(self):
+        import io
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(['Swimmer', 'Event', 'Time', 'Scope', 'Pool', 'Date'])
+        ws.append([self.swimmer.name, '25 M Freestyle', '12.50', 'Arab', 'SCM', '2026-03-01'])
+        ws.append([self.swimmer.name, '50 M Freestyle', '22.50', 'Arab', 'LCM', '2026-03-01'])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = 'records.xlsx'
+        r = self.api.post('/api/v1/records/import-excel/', {'file': buf}, format='multipart')
+        self.assertEqual(r.status_code, 200, r.content)
+        data = r.json()
+        self.assertEqual(data['created'], 1)
+        self.assertEqual(len(data['errors']), 1)
+        self.assertIn('standard distances', data['errors'][0]['error'])
+        self.assertFalse(Record.objects.filter(event=self.e25).exists())
+        self.assertTrue(Record.objects.filter(event=self.e50).exists())

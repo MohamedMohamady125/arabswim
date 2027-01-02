@@ -312,6 +312,14 @@ class RecordViewSet(AuditLogMixin, viewsets.ModelViewSet):
                 errors.append({'row': rownum, 'error': f'Unknown pool "{cell("pool")}" (LCM or SCM)'})
                 continue
 
+            # Records only exist for standard competition distances — a 25 m
+            # row in the sheet is rejected, never imported into a book.
+            from .standards import is_standard_event
+            if not is_standard_event(event, pool):
+                errors.append({'row': rownum,
+                               'error': f'"{event.name}" is not a record event — records only exist at standard distances'})
+                continue
+
             age_raw = str(cell('age_category') or 'OPEN').strip().upper()
             m_age = re.match(r'^U?\s*(\d{2})$', age_raw)
             age_cat = 'OPEN' if age_raw in ('', 'OPEN') else (f'U{m_age.group(1)}' if m_age else None)

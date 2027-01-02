@@ -33,6 +33,14 @@ class RecordCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ['result', 'source']
 
     def validate(self, attrs):
+        # Records only exist for standard competition distances: a 25 m swim
+        # (or any other junk distance) can never be hand-entered as a record.
+        from .standards import is_standard_event
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        pool = attrs.get('pool', getattr(self.instance, 'pool', None))
+        if event is not None and not is_standard_event(event, pool):
+            raise serializers.ValidationError(
+                {'event': 'Records only exist for standard competition distances.'})
         rtype = attrs.get('record_type', getattr(self.instance, 'record_type', None))
         country = attrs.get('country', getattr(self.instance, 'country', None))
         if rtype == 'NATIONAL' and not country:

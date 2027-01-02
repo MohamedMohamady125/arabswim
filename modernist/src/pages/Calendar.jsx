@@ -21,6 +21,13 @@ import Pic from '../components/Pic'
 
 const MONTH_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
+// A transient API failure (backend mid-redeploy, flaky connection) must not
+// leave a cascade select stuck on a wrong empty "none registered" list.
+const withRetry = (fn, tries = 3) => fn().catch((err) => {
+  if (tries <= 1) throw err
+  return new Promise((res) => setTimeout(res, 1500)).then(() => withRetry(fn, tries - 1))
+})
+
 function parseMeetDate(d) {
   if (!d) return null
   const m = String(d).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
@@ -176,15 +183,15 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
   // Regional meets cascade country -> zone (same rule as the add form and importer)
   const regionalClassId = classifications.find((c) => c.name?.trim().toLowerCase() === 'regional')?.id
   const isRegional = regionalClassId != null && String(form.classification) === String(regionalClassId)
-  const [zones, setZones] = useState([])
+  const [zones, setZones] = useState([]) // null = loading
   useEffect(() => {
-    if (isRegional && form.country) {
-      getZones({ country: form.country, page_size: 300 })
-        .then((r) => setZones(r.data?.results || r.data || []))
-        .catch(() => setZones([]))
-    } else {
-      setZones([])
-    }
+    if (!isRegional || !form.country) { setZones([]); return undefined }
+    let alive = true
+    setZones(null)
+    withRetry(() => getZones({ country: form.country, page_size: 300 }))
+      .then((r) => { if (alive) setZones(r.data?.results || r.data || []) })
+      .catch(() => { if (alive) setZones([]) })
+    return () => { alive = false }
   }, [isRegional, form.country])
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -298,10 +305,10 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
           <div className="field">
             <label htmlFor="cal-f30">Zone / region</label>
             <select id="cal-f30" className="select" aria-label="Zone" value={form.zone}
-              disabled={!form.country || !zones.length}
+              disabled={!form.country || !zones?.length}
               onChange={(e) => setForm({ ...form, zone: e.target.value })}>
-              <option value="">{!form.country ? 'Pick the country first' : zones.length ? 'Select zone' : 'No zones registered for this country'}</option>
-              {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+              <option value="">{!form.country ? 'Pick the country first' : zones === null ? 'Loading zones…' : zones.length ? 'Select zone' : 'No zones registered for this country'}</option>
+              {(zones || []).map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
             </select>
             <div className="micro">A regional meet belongs to one of the host country&apos;s zones; it shows on that zone&apos;s page.</div>
           </div>
@@ -623,31 +630,32 @@ export default function Calendar() {
   const regionalClassId = classifications.find((c) => c.name?.trim().toLowerCase() === 'regional')?.id
   const isRegional = newEvent.event_type === 'MEET' && regionalClassId != null
     && String(newEvent.classification) === String(regionalClassId)
-  const [zones, setZones] = useState([])
+  const [zones, setZones] = useState([]) // null = loading
   useEffect(() => {
-    if (isRegional && newEvent.country) {
-      getZones({ country: newEvent.country, page_size: 300 })
-        .then((r) => setZones(r.data?.results || r.data || []))
-        .catch(() => setZones([]))
-    } else {
-      setZones([])
-    }
+    if (!isRegional || !newEvent.country) { setZones([]); return undefined }
+    let alive = true
+    setZones(null)
+    withRetry(() => getZones({ country: newEvent.country, page_size: 300 }))
+      .then((r) => { if (alive) setZones(r.data?.results || r.data || []) })
+      .catch(() => { if (alive) setZones([]) })
+    return () => { alive = false }
   }, [isRegional, newEvent.country])
 
   // CUSTOM ("other") events cascade country -> clubs and academies of that
   // country, so the entry can also sit on the organiser's own page.
-  const [pinTeams, setPinTeams] = useState([])
+  const [pinTeams, setPinTeams] = useState([]) // null = loading
   useEffect(() => {
-    if (newEvent.event_type === 'CUSTOM' && newEvent.pin_country) {
-      getTeams({ country: newEvent.pin_country, page_size: 500 })
-        .then((r) => {
-          const all = (r.data?.results || r.data || []).filter((t) => !t.is_national_team)
-          setPinTeams(all.sort((a, b) => a.name.localeCompare(b.name)))
-        })
-        .catch(() => setPinTeams([]))
-    } else {
-      setPinTeams([])
-    }
+    if (newEvent.event_type !== 'CUSTOM' || !newEvent.pin_country) { setPinTeams([]); return undefined }
+    let alive = true
+    setPinTeams(null)
+    withRetry(() => getTeams({ country: newEvent.pin_country, page_size: 500 }))
+      .then((r) => {
+        if (!alive) return
+        const all = (r.data?.results || r.data || []).filter((t) => !t.is_national_team)
+        setPinTeams(all.sort((a, b) => a.name.localeCompare(b.name)))
+      })
+      .catch(() => { if (alive) setPinTeams([]) })
+    return () => { alive = false }
   }, [newEvent.event_type, newEvent.pin_country])
 
   const years = []
@@ -1314,10 +1322,10 @@ export default function Calendar() {
                 <div className="field">
                   <label htmlFor="cal-f28">Zone / region</label>
                   <select id="cal-f28" className="select" aria-label="Zone" value={newEvent.zone}
-                    disabled={!newEvent.country || !zones.length}
+                    disabled={!newEvent.country || !zones?.length}
                     onChange={(e) => setNewEvent({ ...newEvent, zone: e.target.value })}>
-                    <option value="">{!newEvent.country ? 'Pick the country first' : zones.length ? 'Select zone' : 'No zones registered for this country'}</option>
-                    {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+                    <option value="">{!newEvent.country ? 'Pick the country first' : zones === null ? 'Loading zones…' : zones.length ? 'Select zone' : 'No zones registered for this country'}</option>
+                    {(zones || []).map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
                   </select>
                   <div className="micro">A regional meet belongs to one of the host country&apos;s zones; it shows on that zone&apos;s page.</div>
                 </div>
@@ -1346,15 +1354,15 @@ export default function Calendar() {
                 <div className="field">
                   <label htmlFor="cal-f29">Club / academy (optional)</label>
                   <select id="cal-f29" className="select" aria-label="Club or academy" value={newEvent.pin_team}
-                    disabled={!pinTeams.length}
+                    disabled={!pinTeams?.length}
                     onChange={(e) => setNewEvent({ ...newEvent, pin_team: e.target.value })}>
-                    <option value="">{pinTeams.length ? 'None — federation only' : 'No clubs or academies registered for this country'}</option>
-                    {pinTeams.some((t) => !t.is_academy) && (
+                    <option value="">{pinTeams === null ? 'Loading clubs and academies…' : pinTeams.length ? 'None — federation only' : 'No clubs or academies registered for this country'}</option>
+                    {(pinTeams || []).some((t) => !t.is_academy) && (
                       <optgroup label="Clubs">
                         {pinTeams.filter((t) => !t.is_academy).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </optgroup>
                     )}
-                    {pinTeams.some((t) => t.is_academy) && (
+                    {(pinTeams || []).some((t) => t.is_academy) && (
                       <optgroup label="Academies">
                         {pinTeams.filter((t) => t.is_academy).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </optgroup>

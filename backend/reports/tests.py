@@ -437,3 +437,60 @@ class CatalogueTests(TestCase):
             f'/api/v1/reports/run/swimmers/profile/?swimmer={self.s1.id}').json()
         self.assertEqual(len(d['rows']), 1)
         self.assertEqual(d['rows'][0]['event'], '100 M Freestyle')
+
+
+class SeasonBestShapesTests(TestCase):
+    """Performance → season_best: event over seasons, one season across every
+    event, or neither (strongest swim per season by FINA points)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.egy = Country.objects.create(name='Egypt', code='EGY', region='ARAB')
+        cls.e50 = Event.objects.create(name='50 M Freestyle', distance=50,
+                                       stroke='Freestyle', is_relay=False, sort_order=1)
+        cls.e100 = Event.objects.create(name='100 M Freestyle', distance=100,
+                                        stroke='Freestyle', is_relay=False, sort_order=2)
+        cls.s = Swimmer.objects.create(name='Ali TAMER', sex='M', nationality=cls.egy)
+        m25 = Championship.objects.create(name='Nats 25', date='2025-05-01',
+                                          pool='LCM', country=cls.egy)
+        m26 = Championship.objects.create(name='Nats 26', date='2026-05-01',
+                                          pool='LCM', country=cls.egy)
+        mk = lambda meet, event, cs, fina: Result.objects.create(  # noqa: E731
+            swimmer=cls.s, championship=meet, event=event, round_type='Finals',
+            time_centiseconds=cs, fina_points=fina, age_at_competition=19)
+        mk(m25, cls.e50, 2500, 700)
+        mk(m25, cls.e100, 5400, 650)
+        mk(m26, cls.e50, 2450, 760)
+        mk(m26, cls.e100, 5300, 720)
+
+    def run_report(self, params=''):
+        res = self.client.get(f'/api/v1/reports/run/performance/season_best/{params}')
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.json()
+
+    def test_event_chosen_one_row_per_season(self):
+        d = self.run_report(f'?event={self.e50.id}')
+        self.assertEqual([r['season'] for r in d['rows']], [2025, 2026])
+        self.assertEqual(d['rows'][1]['time'], '24.50')
+        self.assertNotIn('event', [c['key'] for c in d['columns']])
+
+    def test_no_event_is_allowed_and_ranks_by_fina(self):
+        d = self.run_report()
+        self.assertEqual([r['season'] for r in d['rows']], [2025, 2026])
+        # strongest swim of each season by FINA points, event named per row
+        self.assertEqual(d['rows'][0]['event'], '50 M Freestyle')
+        self.assertEqual(d['rows'][0]['fina'], 700)
+        self.assertIn('event', [c['key'] for c in d['columns']])
+
+    def test_year_chosen_one_row_per_event(self):
+        d = self.run_report('?year=2026')
+        self.assertEqual([r['event'] for r in d['rows']],
+                         ['50 M Freestyle', '100 M Freestyle'])
+        self.assertEqual(d['rows'][0]['time'], '24.50')
+        self.assertNotIn('season', [c['key'] for c in d['columns']])
+
+    def test_year_and_event_together(self):
+        d = self.run_report(f'?year=2025&event={self.e100.id}')
+        self.assertEqual(len(d['rows']), 1)
+        self.assertEqual(d['rows'][0]['season'], 2025)
+        self.assertEqual(d['rows'][0]['time'], '54.00')

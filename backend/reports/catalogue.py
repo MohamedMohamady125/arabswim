@@ -274,29 +274,63 @@ def _r_age_extremes(request):
 
 
 def _r_performance_season_best(request):
-    """Performance → the fastest time each season in one event, across all swimmers."""
+    """Performance → season bests. Three shapes from the same query:
+    * event chosen — the fastest time each season in that event;
+    * no event, year chosen — that season's best time in EVERY event;
+    * neither — each season's strongest swim by FINA points (times across
+      different events aren't comparable, points are).
+    """
     qs = (_filtered_results(request)
           .filter(swimmer__is_relay_team=False)
-          .select_related('championship', 'swimmer', 'swimmer__nationality', 'nationality')
+          .select_related('championship', 'swimmer', 'swimmer__nationality',
+                          'nationality', 'event')
           .order_by('championship__date'))
+    has_event = _int_param(request.query_params, 'event') is not None
+    year = _int_param(request.query_params, 'year')
+
+    def _row(r):
+        nat = _nat(r)
+        return {'swimmer': r.swimmer.name, 'swimmer_id': r.swimmer_id,
+                'country': nat.name if nat else None,
+                'country_code': nat.code if nat else None,
+                'time': _fmt_time(r.time_centiseconds),
+                'fina': r.fina_points, 'meet': r.championship.name,
+                'date': r.championship.date}
+
+    if not has_event and year is not None:
+        # One season, every event: the year's best time per event.
+        best = {}
+        for r in qs.iterator(chunk_size=2000):
+            cur = best.get(r.event_id)
+            if cur is None or r.time_centiseconds < cur.time_centiseconds:
+                best[r.event_id] = r
+        rows = [{'event': r.event.name, **_row(r)}
+                for r in sorted(best.values(),
+                                key=lambda x: (x.event.sort_order, x.event.distance))]
+        cols = [C_EVENT, C_SWIMMER, C_COUNTRY, C_TIME, C_FINA, C_MEET, C_DATE]
+        return rows, cols, _meta_results(qs)
+
     by_year = {}
     for r in qs.iterator(chunk_size=2000):
         y = r.championship.date.year
         cur = by_year.get(y)
-        if cur is None or r.time_centiseconds < cur.time_centiseconds:
+        if has_event:
+            better = cur is None or r.time_centiseconds < cur.time_centiseconds
+        else:
+            better = cur is None or (r.fina_points or 0) > (cur.fina_points or 0)
+        if better:
             by_year[y] = r
     rows = []
     for y in sorted(by_year):
         r = by_year[y]
-        nat = _nat(r)
-        rows.append({'season': y, 'swimmer': r.swimmer.name, 'swimmer_id': r.swimmer_id,
-                     'country': nat.name if nat else None,
-                     'country_code': nat.code if nat else None,
-                     'time': _fmt_time(r.time_centiseconds),
-                     'fina': r.fina_points, 'meet': r.championship.name,
-                     'date': r.championship.date})
-    cols = [{'key': 'season', 'label': 'Season', 'align': 'num'}, C_SWIMMER,
-            C_COUNTRY, C_TIME, C_FINA, C_MEET, C_DATE]
+        row = {'season': y}
+        if not has_event:
+            row['event'] = r.event.name
+        row.update(_row(r))
+        rows.append(row)
+    cols = ([{'key': 'season', 'label': 'Season', 'align': 'num'}]
+            + ([] if has_event else [C_EVENT])
+            + [C_SWIMMER, C_COUNTRY, C_TIME, C_FINA, C_MEET, C_DATE])
     return rows, cols, _meta_results(qs)
 
 
@@ -516,8 +550,11 @@ REPORTS = [
 
     {'section': 'performance', 'id': 'season_best', 'render': 'table',
      'title': 'Season-best progression',
-     'desc': 'The fastest time swum each season in one event, and who swam it.',
-     'filters': [dict(F_EVENT, required=True), F_POOL, F_GENDER, F_CHAMPIONSHIP,
+     'desc': 'The fastest time swum each season in one event — leave the event '
+             'open for each season\'s strongest swim by FINA points, or pick a '
+             'year to see that season\'s best in every event.',
+     'filters': [F_EVENT, F_('year', 'Season (year)', 'number'),
+                 F_POOL, F_GENDER, F_COUNTRY, F_CHAMPIONSHIP,
                  *F_CLASS_PAIR],
      'runner': _r_performance_season_best},
 

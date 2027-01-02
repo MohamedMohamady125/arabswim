@@ -83,6 +83,8 @@ def _filtered_results(request):
         qs = qs.filter(age_at_competition__gte=_int_param(p, 'age_min'))
     if _int_param(p, 'age_max') is not None:
         qs = qs.filter(age_at_competition__lte=_int_param(p, 'age_max'))
+    if _int_param(p, 'year') is not None:
+        qs = qs.filter(championship__date__year=_int_param(p, 'year'))
     if p.get('round'):
         qs = qs.filter(round_type=p['round'])
     if p.get('meet_category'):

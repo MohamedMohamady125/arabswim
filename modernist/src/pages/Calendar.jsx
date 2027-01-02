@@ -10,6 +10,7 @@ import {
 import { getCountries } from '../api/core'
 import { getZones } from '../api/zones'
 import { getTeams } from '../api/teams'
+import { getAcademies } from '../api/academies'
 import { getSwimmerBirthdays } from '../api/swimmers'
 import Flag from '../components/Flag'
 import MeetProgramEditor from '../components/MeetProgramEditor'
@@ -27,6 +28,61 @@ const withRetry = (fn, tries = 3) => fn().catch((err) => {
   if (tries <= 1) throw err
   return new Promise((res) => setTimeout(res, 1500)).then(() => withRetry(fn, tries - 1))
 })
+
+// One country's clubs and academies, for the organiser pickers. Clubs live in
+// teams; academies are both academy-flagged teams and standalone Academy rows,
+// so option keys carry the source: 't:<id>' = team, 'a:<id>' = academy.
+const loadOrgs = (countryId) => Promise.all([
+  withRetry(() => getTeams({ country: countryId, page_size: 500 })),
+  withRetry(() => getAcademies({ country: countryId, page_size: 500 })),
+]).then(([t, a]) => {
+  const byName = (p, q) => p.name.localeCompare(q.name)
+  const teams = (t.data?.results || t.data || []).filter((x) => !x.is_national_team)
+  const standalone = a.data?.results || a.data || []
+  return {
+    clubs: teams.filter((x) => !x.is_academy).map((x) => ({ key: `t:${x.id}`, name: x.name })).sort(byName),
+    academies: [
+      ...teams.filter((x) => x.is_academy).map((x) => ({ key: `t:${x.id}`, name: x.name })),
+      ...standalone.map((x) => ({ key: `a:${x.id}`, name: x.name })),
+    ].sort(byName),
+  }
+})
+
+/* Organiser picker: one select, clubs and academies grouped. orgs === null
+   means the lists are still loading. */
+function OrgSelect({ id, label, value, onChange, orgs, countryPicked, placeholder, hint }) {
+  const loading = orgs === null
+  const list = orgs || { clubs: [], academies: [] }
+  const total = list.clubs.length + list.academies.length
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} className="select" aria-label={label} value={value}
+        disabled={!countryPicked || loading || !total}
+        onChange={(e) => onChange(e.target.value)}>
+        <option value="">{!countryPicked ? 'Pick the country first' : loading ? 'Loading clubs and academies…' : total ? placeholder : 'No clubs or academies registered for this country'}</option>
+        {list.clubs.length > 0 && (
+          <optgroup label="Clubs">
+            {list.clubs.map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+          </optgroup>
+        )}
+        {list.academies.length > 0 && (
+          <optgroup label="Academies">
+            {list.academies.map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+          </optgroup>
+        )}
+      </select>
+      {hint && <div className="micro">{hint}</div>}
+    </div>
+  )
+}
+
+// 't:12' -> { host_team: 12 } / 'a:5' -> { host_academy: 5 } (or the given field names)
+const splitOrgKey = (key, teamField, academyField) => {
+  if (!key) return {}
+  const [kind, id] = key.split(':')
+  return kind === 'a' ? { [academyField]: Number(id) } : { [teamField]: Number(id) }
+}
 
 function parseMeetDate(d) {
   if (!d) return null
@@ -155,6 +211,7 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
     classification: meet.classification != null ? String(meet.classification) : '',
     sub_classification: meet.sub_classification != null ? String(meet.sub_classification) : '',
     zone: meet.zone != null ? String(meet.zone) : '',
+    host_org: meet.host_team != null ? `t:${meet.host_team}` : meet.host_academy != null ? `a:${meet.host_academy}` : '',
     website: meet.website || '',
     live_results_url: meet.live_results_url || '',
     registration_url: meet.registration_url || '',
@@ -194,6 +251,20 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
     return () => { alive = false }
   }, [isRegional, form.country])
 
+  // "Other" meets cascade country -> organising club/academy (same as the add form)
+  const otherClassId = classifications.find((c) => c.name?.trim().toLowerCase() === 'other')?.id
+  const isOther = otherClassId != null && String(form.classification) === String(otherClassId)
+  const [orgs, setOrgs] = useState({ clubs: [], academies: [] }) // null = loading
+  useEffect(() => {
+    if (!isOther || !form.country) { setOrgs({ clubs: [], academies: [] }); return undefined }
+    let alive = true
+    setOrgs(null)
+    loadOrgs(form.country)
+      .then((r) => { if (alive) setOrgs(r) })
+      .catch(() => { if (alive) setOrgs({ clubs: [], academies: [] }) })
+    return () => { alive = false }
+  }, [isOther, form.country])
+
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
   const submit = async (e) => {
@@ -213,6 +284,9 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
         classification: form.classification ? Number(form.classification) : null,
         sub_classification: form.sub_classification ? Number(form.sub_classification) : null,
         zone: isRegional && form.zone ? Number(form.zone) : null,
+        host_team: null,
+        host_academy: null,
+        ...(isOther ? splitOrgKey(form.host_org, 'host_team', 'host_academy') : {}),
         website: form.website.trim(),
         live_results_url: form.live_results_url.trim(),
         registration_url: form.registration_url.trim(),
@@ -255,7 +329,7 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
           <div className="field">
             <label htmlFor="cal-f4">Country</label>
             <select id="cal-f4" className="select" aria-label="Country" value={form.country}
-              onChange={(e) => setForm({ ...form, country: e.target.value, zone: '' })}>
+              onChange={(e) => setForm({ ...form, country: e.target.value, zone: '', host_org: '' })}>
               <option value="">Select country</option>
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -286,7 +360,7 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
           <div className="field">
             <label htmlFor="cal-f9">Classification</label>
             <select id="cal-f9" className="select" aria-label="Classification" value={form.classification}
-              onChange={(e) => setForm({ ...form, classification: e.target.value, sub_classification: '', zone: '' })}>
+              onChange={(e) => setForm({ ...form, classification: e.target.value, sub_classification: '', zone: '', host_org: '' })}>
               <option value="">Select classification</option>
               {classifications.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -312,6 +386,13 @@ function MeetEditModal({ meet, countries, onClose, onSaved }) {
             </select>
             <div className="micro">A regional meet belongs to one of the host country&apos;s zones; it shows on that zone&apos;s page.</div>
           </div>
+        )}
+        {isOther && (
+          <OrgSelect id="cal-f32" label="Organising club / academy" value={form.host_org}
+            orgs={orgs} countryPicked={!!form.country}
+            placeholder="Select club or academy"
+            hint="An Other meet is run by a club or academy of the host country."
+            onChange={(v) => setForm({ ...form, host_org: v })} />
         )}
         <ParticipantPicker countries={countries} host={form.country} idBase="cal-edit-part"
           value={form.participants} onChange={(v) => setForm({ ...form, participants: v })} />
@@ -540,9 +621,10 @@ const EMPTY_EVENT = {
   country: '', location: '', pool: 'LCM', meet_category: '',
   classification_category: '', classification: '', sub_classification: '',
   zone: '',           // Regional meets: the host country's zone the meet belongs to
+  host_org: '',       // Other meets: organising club/academy ('t:<id>' or 'a:<id>')
   participants: [],   // country ids (strings) going to the meet besides the host
   pin_country: '',    // CUSTOM events: the one federation page this entry shows on
-  pin_team: '',       // CUSTOM events: a club/academy of that country the entry also shows on
+  pin_team: '',       // CUSTOM events: a club/academy pin ('t:<id>' or 'a:<id>')
 }
 
 /* Participating federations: ticked countries get the meet on their own
@@ -641,20 +723,31 @@ export default function Calendar() {
     return () => { alive = false }
   }, [isRegional, newEvent.country])
 
-  // CUSTOM ("other") events cascade country -> clubs and academies of that
-  // country, so the entry can also sit on the organiser's own page.
-  const [pinTeams, setPinTeams] = useState([]) // null = loading
+  // "Other" meets cascade country -> the organising club or academy.
+  const otherClassId = classifications.find((c) => c.name?.trim().toLowerCase() === 'other')?.id
+  const isOther = newEvent.event_type === 'MEET' && otherClassId != null
+    && String(newEvent.classification) === String(otherClassId)
+  const [orgs, setOrgs] = useState({ clubs: [], academies: [] }) // null = loading
   useEffect(() => {
-    if (newEvent.event_type !== 'CUSTOM' || !newEvent.pin_country) { setPinTeams([]); return undefined }
+    if (!isOther || !newEvent.country) { setOrgs({ clubs: [], academies: [] }); return undefined }
     let alive = true
-    setPinTeams(null)
-    withRetry(() => getTeams({ country: newEvent.pin_country, page_size: 500 }))
-      .then((r) => {
-        if (!alive) return
-        const all = (r.data?.results || r.data || []).filter((t) => !t.is_national_team)
-        setPinTeams(all.sort((a, b) => a.name.localeCompare(b.name)))
-      })
-      .catch(() => { if (alive) setPinTeams([]) })
+    setOrgs(null)
+    loadOrgs(newEvent.country)
+      .then((r) => { if (alive) setOrgs(r) })
+      .catch(() => { if (alive) setOrgs({ clubs: [], academies: [] }) })
+    return () => { alive = false }
+  }, [isOther, newEvent.country])
+
+  // CUSTOM ("other event") entries cascade country -> clubs and academies of
+  // that country, so the entry can also sit on the organiser's own page.
+  const [pinOrgs, setPinOrgs] = useState({ clubs: [], academies: [] }) // null = loading
+  useEffect(() => {
+    if (newEvent.event_type !== 'CUSTOM' || !newEvent.pin_country) { setPinOrgs({ clubs: [], academies: [] }); return undefined }
+    let alive = true
+    setPinOrgs(null)
+    loadOrgs(newEvent.pin_country)
+      .then((r) => { if (alive) setPinOrgs(r) })
+      .catch(() => { if (alive) setPinOrgs({ clubs: [], academies: [] }) })
     return () => { alive = false }
   }, [newEvent.event_type, newEvent.pin_country])
 
@@ -804,6 +897,10 @@ export default function Calendar() {
         if (newEvent.classification) fd.append('classification', newEvent.classification)
         if (newEvent.sub_classification) fd.append('sub_classification', newEvent.sub_classification)
         if (isRegional && newEvent.zone) fd.append('zone', newEvent.zone)
+        if (isOther && newEvent.host_org) {
+          const org = splitOrgKey(newEvent.host_org, 'host_team', 'host_academy')
+          Object.entries(org).forEach(([k, v]) => fd.append(k, v))
+        }
         // the host never doubles as a participant
         newEvent.participants.filter((x) => x !== String(newEvent.country))
           .forEach((x) => fd.append('participating_countries', x))
@@ -825,7 +922,7 @@ export default function Calendar() {
       // to one club or academy
       if (!isMeetType && !isBirthday && newEvent.pin_country) {
         payload.country = Number(newEvent.pin_country)
-        if (newEvent.pin_team) payload.team = Number(newEvent.pin_team)
+        Object.assign(payload, splitOrgKey(newEvent.pin_team, 'team', 'academy'))
       }
       const res = await createCalendarEvent(payload)
       setCalEvents((prev) => [...prev, res.data])
@@ -1175,7 +1272,7 @@ export default function Calendar() {
                       </div>
                       <div className="cal-tags">
                         {ev.event_type && ev.event_type !== 'CUSTOM' && <span className="tag tag-outline">{ev.event_type}</span>}
-                        {ev.team_name && <span className="tag tag-outline">{ev.team_name}</span>}
+                        {(ev.team_name || ev.academy_name) && <span className="tag tag-outline">{ev.team_name || ev.academy_name}</span>}
                         {status && <span className={status.cls}>{status.label}</span>}
                         {isAdmin && (
                           <button className="btn btn-ghost" onClick={() => handleDeleteEvent(ev)}>Delete</button>
@@ -1270,7 +1367,7 @@ export default function Calendar() {
                 <div className="field">
                   <label htmlFor="cal-f19">Country *</label>
                   <select id="cal-f19" className="select" aria-label="Country" required value={newEvent.country}
-                    onChange={(e) => setNewEvent({ ...newEvent, country: e.target.value, zone: '' })}>
+                    onChange={(e) => setNewEvent({ ...newEvent, country: e.target.value, zone: '', host_org: '' })}>
                     <option value="">Select country</option>
                     {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -1303,7 +1400,7 @@ export default function Calendar() {
                 <div className="field">
                   <label htmlFor="cal-f24">Classification</label>
                   <select id="cal-f24" className="select" aria-label="Classification" value={newEvent.classification}
-                    onChange={(e) => setNewEvent({ ...newEvent, classification: e.target.value, sub_classification: '', zone: '' })}>
+                    onChange={(e) => setNewEvent({ ...newEvent, classification: e.target.value, sub_classification: '', zone: '', host_org: '' })}>
                     <option value="">Select classification</option>
                     {classifications.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -1330,6 +1427,13 @@ export default function Calendar() {
                   <div className="micro">A regional meet belongs to one of the host country&apos;s zones; it shows on that zone&apos;s page.</div>
                 </div>
               )}
+              {isOther && (
+                <OrgSelect id="cal-f31" label="Organising club / academy" value={newEvent.host_org}
+                  orgs={orgs} countryPicked={!!newEvent.country}
+                  placeholder="Select club or academy"
+                  hint="An Other meet is run by a club or academy of the host country."
+                  onChange={(v) => setNewEvent({ ...newEvent, host_org: v })} />
+              )}
               <ParticipantPicker countries={countries} host={newEvent.country} idBase="cal-add-part"
                 value={newEvent.participants} onChange={(v) => setNewEvent({ ...newEvent, participants: v })} />
               {PREDICTABLE.has(classifications.find((c) => String(c.id) === String(newEvent.classification))?.name) && (
@@ -1351,25 +1455,11 @@ export default function Calendar() {
                 <div className="micro">Also shows this event on that federation&apos;s page.</div>
               </div>
               {newEvent.pin_country && (
-                <div className="field">
-                  <label htmlFor="cal-f29">Club / academy (optional)</label>
-                  <select id="cal-f29" className="select" aria-label="Club or academy" value={newEvent.pin_team}
-                    disabled={!pinTeams?.length}
-                    onChange={(e) => setNewEvent({ ...newEvent, pin_team: e.target.value })}>
-                    <option value="">{pinTeams === null ? 'Loading clubs and academies…' : pinTeams.length ? 'None — federation only' : 'No clubs or academies registered for this country'}</option>
-                    {(pinTeams || []).some((t) => !t.is_academy) && (
-                      <optgroup label="Clubs">
-                        {pinTeams.filter((t) => !t.is_academy).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                      </optgroup>
-                    )}
-                    {(pinTeams || []).some((t) => t.is_academy) && (
-                      <optgroup label="Academies">
-                        {pinTeams.filter((t) => t.is_academy).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                      </optgroup>
-                    )}
-                  </select>
-                  <div className="micro">Tags the event with the organising club or academy.</div>
-                </div>
+                <OrgSelect id="cal-f29" label="Club / academy (optional)" value={newEvent.pin_team}
+                  orgs={pinOrgs} countryPicked={!!newEvent.pin_country}
+                  placeholder="None — federation only"
+                  hint="Tags the event with the organising club or academy."
+                  onChange={(v) => setNewEvent({ ...newEvent, pin_team: v })} />
               )}
             </>
           )}

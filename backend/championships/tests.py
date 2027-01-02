@@ -591,3 +591,48 @@ class ZoneCountryGuardTests(TestCase):
         res = self.create(self.oran)
         self.assertEqual(res.status_code, 400)
         self.assertIn('zone', res.json())
+
+
+class HostOrgGuardTests(TestCase):
+    """An Other meet's organising club/academy must belong to the host
+    country, and a meet has one organiser: club or academy, never both."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        from core.models import Country
+        from teams.models import Team
+        from academies.models import Academy
+        cls.egy = Country.objects.create(name='Egypt', code='EGY')
+        cls.alg = Country.objects.create(name='Algeria', code='ALG')
+        cls.club = Team.objects.create(name='Al Ahly', country=cls.egy)
+        cls.foreign_club = Team.objects.create(name='MC Alger', country=cls.alg)
+        cls.academy = Academy.objects.create(name='Dolphins Academy', country=cls.egy)
+        cls.admin = get_user_model().objects.create_superuser('ho', 'ho@x.com', 'pw')
+
+    def create(self, extra):
+        self.client.force_login(self.admin)
+        return self.client.post('/api/v1/championships/', {
+            'name': 'Club Invitational', 'date': '2027-10-01', 'pool': 'LCM',
+            'country': self.egy.id, 'is_calendar_only': True, **extra,
+        }, content_type='application/json')
+
+    def test_own_club_accepted(self):
+        res = self.create({'host_team': self.club.id})
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['host_team'], self.club.id)
+
+    def test_own_academy_accepted(self):
+        res = self.create({'host_academy': self.academy.id})
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['host_academy'], self.academy.id)
+
+    def test_foreign_club_rejected(self):
+        res = self.create({'host_team': self.foreign_club.id})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('host_team', res.json())
+
+    def test_both_organisers_rejected(self):
+        res = self.create({'host_team': self.club.id,
+                           'host_academy': self.academy.id})
+        self.assertEqual(res.status_code, 400)

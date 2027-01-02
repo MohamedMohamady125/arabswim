@@ -59,6 +59,11 @@ class Championship(models.Model):
     sub_classification = models.ForeignKey(SubClassification, on_delete=models.SET_NULL, blank=True, null=True)
     # Set when a meet is classified Regional and a zone chosen in the importer.
     zone = models.ForeignKey('zones.Zone', on_delete=models.SET_NULL, blank=True, null=True, related_name='championships')
+    # Set when a meet is classified Other: the club or academy organising it
+    # (a club invitational, an academy gala). At most one of the two is set;
+    # both must belong to the meet's host country.
+    host_team = models.ForeignKey('teams.Team', on_delete=models.SET_NULL, blank=True, null=True, related_name='hosted_championships')
+    host_academy = models.ForeignKey('academies.Academy', on_delete=models.SET_NULL, blank=True, null=True, related_name='hosted_championships')
     # Federations expected at this meet. Set by admins from the calendar so an
     # upcoming meet reaches every participating federation's page before any
     # results exist; the host country is carried by `country`, not repeated here.

@@ -31,10 +31,13 @@ class ChampionshipListSerializer(serializers.ModelSerializer):
     classification_name = serializers.CharField(source='classification.name', read_only=True, default=None)
     sub_classification_name = serializers.CharField(source='sub_classification.name', read_only=True, default=None)
     zone_name = serializers.CharField(source='zone.name', read_only=True, default=None)
+    host_team_name = serializers.CharField(source='host_team.name', read_only=True, default=None)
+    host_academy_name = serializers.CharField(source='host_academy.name', read_only=True, default=None)
 
     class Meta:
         model = Championship
         fields = ['id', 'name', 'date', 'end_date', 'pool', 'meet_category', 'country', 'country_detail', 'zone', 'zone_name',
+                  'host_team', 'host_team_name', 'host_academy', 'host_academy_name',
                   'location', 'classification_category', 'classification', 'sub_classification',
                   'classification_name', 'sub_classification_name',
                   'participating_countries',
@@ -65,12 +68,26 @@ class ChampionshipDetailSerializer(serializers.ModelSerializer):
     participating_countries_detail = CountrySerializer(source='participating_countries', many=True, read_only=True)
 
     def validate(self, attrs):
-        # A regional meet's zone must be one of the host country's own zones.
-        zone = attrs.get('zone', getattr(self.instance, 'zone', None))
-        country = attrs.get('country', getattr(self.instance, 'country', None))
+        # A regional meet's zone must be one of the host country's own zones,
+        # and an Other meet's organising club/academy must be from the host
+        # country too. One organiser at most: a club or an academy, not both.
+        current = lambda k: attrs.get(k, getattr(self.instance, k, None))  # noqa: E731
+        country = current('country')
+        zone = current('zone')
         if zone and country and zone.country_id != country.id:
             raise serializers.ValidationError(
                 {'zone': 'This zone belongs to another country.'})
+        host_team = current('host_team')
+        host_academy = current('host_academy')
+        if host_team and host_academy:
+            raise serializers.ValidationError(
+                {'host_team': 'Pick either a club or an academy, not both.'})
+        if host_team and country and host_team.country_id != country.id:
+            raise serializers.ValidationError(
+                {'host_team': 'This club belongs to another country.'})
+        if host_academy and country and host_academy.country_id != country.id:
+            raise serializers.ValidationError(
+                {'host_academy': 'This academy belongs to another country.'})
         return attrs
 
     class Meta:

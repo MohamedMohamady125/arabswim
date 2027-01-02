@@ -15,6 +15,7 @@ class CalendarEventSerializer(serializers.ModelSerializer):
     # organiser without a second request.
     team_name = serializers.CharField(source='team.name', read_only=True, default=None)
     team_is_academy = serializers.BooleanField(source='team.is_academy', read_only=True, default=None)
+    academy_name = serializers.CharField(source='academy.name', read_only=True, default=None)
 
     def get_meet_photo(self, obj):
         champ = getattr(obj, 'championship', None)

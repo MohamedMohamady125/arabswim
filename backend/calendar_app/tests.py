@@ -81,16 +81,21 @@ class CalendarTeamPinTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         from teams.models import Team
+        from academies.models import Academy
         cls.egy = Country.objects.create(name='Egypt', code='EGY')
         cls.club = Team.objects.create(name='Al Ahly', country=cls.egy)
         cls.academy = Team.objects.create(name='Sharks Academy', country=cls.egy,
                                           is_academy=True)
+        cls.standalone = Academy.objects.create(name='Dolphins Academy', country=cls.egy)
         cls.ev_club = CalendarEvent.objects.create(
             title='Club Open Day', date=date(2027, 9, 1),
             event_type='CUSTOM', country=cls.egy, team=cls.club)
         cls.ev_academy = CalendarEvent.objects.create(
             title='Academy Clinic', date=date(2027, 9, 2),
             event_type='CUSTOM', country=cls.egy, team=cls.academy)
+        cls.ev_standalone = CalendarEvent.objects.create(
+            title='Dolphins Camp', date=date(2027, 9, 4),
+            event_type='CUSTOM', country=cls.egy, academy=cls.standalone)
         CalendarEvent.objects.create(
             title='Federation Congress', date=date(2027, 9, 3),
             event_type='CUSTOM', country=cls.egy)
@@ -106,13 +111,30 @@ class CalendarTeamPinTests(TestCase):
         self.assertEqual({r['title'] for r in rows}, {'Club Open Day'})
 
     def test_malformed_team_is_ignored(self):
-        self.assertEqual(len(self.rows('?team=abc')), 3)
+        self.assertEqual(len(self.rows('?team=abc')), 4)
 
     def test_serializer_names_the_organiser(self):
         row = next(r for r in self.rows() if r['title'] == 'Academy Clinic')
         self.assertEqual(row['team'], self.academy.id)
         self.assertEqual(row['team_name'], 'Sharks Academy')
         self.assertTrue(row['team_is_academy'])
+
+    def test_academy_filter_and_serializer(self):
+        rows = self.rows('?academy=%d' % self.standalone.id)
+        self.assertEqual({r['title'] for r in rows}, {'Dolphins Camp'})
+        self.assertEqual(rows[0]['academy_name'], 'Dolphins Academy')
+
+    def test_create_accepts_academy_pin(self):
+        from django.contrib.auth import get_user_model
+        admin = get_user_model().objects.create_superuser('b', 'b@x.com', 'pw')
+        self.client.force_login(admin)
+        res = self.client.post('/api/v1/calendar/events/', {
+            'title': 'Dolphins Gala', 'date': '2027-10-02',
+            'event_type': 'CUSTOM', 'country': self.egy.id,
+            'academy': self.standalone.id,
+        }, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['academy_name'], 'Dolphins Academy')
 
     def test_create_accepts_team_pin(self):
         from django.contrib.auth import get_user_model

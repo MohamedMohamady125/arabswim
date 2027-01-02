@@ -19,7 +19,10 @@ class CalendarEvent(models.Model):
     country = models.ForeignKey('core.Country', on_delete=models.SET_NULL, blank=True, null=True, related_name='custom_calendar_events')
     # CUSTOM entries only: pins the entry to one club or academy page on top
     # of the federation pin above (a club open day, an academy clinic…).
+    # Clubs (and academy-flagged teams) live in teams.Team; standalone
+    # academies live in academies.Academy — one pin, two possible targets.
     team = models.ForeignKey('teams.Team', on_delete=models.SET_NULL, blank=True, null=True, related_name='custom_calendar_events')
+    academy = models.ForeignKey('academies.Academy', on_delete=models.SET_NULL, blank=True, null=True, related_name='custom_calendar_events')
     description = models.TextField(blank=True, default='')
 
     class Meta:

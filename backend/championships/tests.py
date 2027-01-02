@@ -558,3 +558,36 @@ class QuickStatsAgreeWithTabsTests(TestCase):
         self.assertEqual(qs['progress']['records_broken'], len(tab))
         self.assertEqual({t['type']: t['count'] for t in qs['records']['by_type']},
                          {'ARAB': 1, 'NATIONAL': 1})
+
+
+class ZoneCountryGuardTests(TestCase):
+    """A meet's zone must belong to its host country — the calendar and
+    importer UIs scope the list, this guards the API itself."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        from core.models import Country
+        from zones.models import Zone
+        cls.egy = Country.objects.create(name='Egypt', code='EGY')
+        cls.alg = Country.objects.create(name='Algeria', code='ALG')
+        cls.cairo = Zone.objects.create(name='Cairo Zone', country=cls.egy)
+        cls.oran = Zone.objects.create(name='Oran Zone', country=cls.alg)
+        cls.admin = get_user_model().objects.create_superuser('za', 'za@x.com', 'pw')
+
+    def create(self, zone):
+        self.client.force_login(self.admin)
+        return self.client.post('/api/v1/championships/', {
+            'name': 'Cairo Regional', 'date': '2027-10-01', 'pool': 'LCM',
+            'country': self.egy.id, 'zone': zone.id, 'is_calendar_only': True,
+        }, content_type='application/json')
+
+    def test_own_countrys_zone_is_accepted(self):
+        res = self.create(self.cairo)
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['zone'], self.cairo.id)
+
+    def test_foreign_zone_is_rejected(self):
+        res = self.create(self.oran)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('zone', res.json())

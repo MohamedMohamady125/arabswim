@@ -72,3 +72,56 @@ class CalendarCountryFilterTests(TestCase):
                    if r['title'] == 'Arab Championship')
         self.assertEqual(row['host_country'], self.egy.id)
         self.assertEqual([p['id'] for p in row['participants']], [self.alg.id])
+
+
+class CalendarTeamPinTests(TestCase):
+    """CUSTOM entries can be pinned to a club or academy; ?team= returns
+    only that organiser's entries and the serializer names it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from teams.models import Team
+        cls.egy = Country.objects.create(name='Egypt', code='EGY')
+        cls.club = Team.objects.create(name='Al Ahly', country=cls.egy)
+        cls.academy = Team.objects.create(name='Sharks Academy', country=cls.egy,
+                                          is_academy=True)
+        cls.ev_club = CalendarEvent.objects.create(
+            title='Club Open Day', date=date(2027, 9, 1),
+            event_type='CUSTOM', country=cls.egy, team=cls.club)
+        cls.ev_academy = CalendarEvent.objects.create(
+            title='Academy Clinic', date=date(2027, 9, 2),
+            event_type='CUSTOM', country=cls.egy, team=cls.academy)
+        CalendarEvent.objects.create(
+            title='Federation Congress', date=date(2027, 9, 3),
+            event_type='CUSTOM', country=cls.egy)
+
+    def rows(self, params=''):
+        res = self.client.get(f'/api/v1/calendar/events/{params}')
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        return data if isinstance(data, list) else data['results']
+
+    def test_team_filter_returns_only_that_teams_entries(self):
+        rows = self.rows('?team=%d' % self.club.id)
+        self.assertEqual({r['title'] for r in rows}, {'Club Open Day'})
+
+    def test_malformed_team_is_ignored(self):
+        self.assertEqual(len(self.rows('?team=abc')), 3)
+
+    def test_serializer_names_the_organiser(self):
+        row = next(r for r in self.rows() if r['title'] == 'Academy Clinic')
+        self.assertEqual(row['team'], self.academy.id)
+        self.assertEqual(row['team_name'], 'Sharks Academy')
+        self.assertTrue(row['team_is_academy'])
+
+    def test_create_accepts_team_pin(self):
+        from django.contrib.auth import get_user_model
+        admin = get_user_model().objects.create_superuser('a', 'a@x.com', 'pw')
+        self.client.force_login(admin)
+        res = self.client.post('/api/v1/calendar/events/', {
+            'title': 'Sharks Gala', 'date': '2027-10-01',
+            'event_type': 'CUSTOM', 'country': self.egy.id,
+            'team': self.academy.id,
+        }, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['team_name'], 'Sharks Academy')

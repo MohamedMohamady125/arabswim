@@ -9,6 +9,7 @@ from swimmers.models import Swimmer
 class CalendarEventViewSet(viewsets.ModelViewSet):
     queryset = CalendarEvent.objects.select_related(
         "championship", "championship__classification", "championship__sub_classification",
+        "team",
     ).prefetch_related("championship__participating_countries")
     serializer_class = CalendarEventSerializer
     pagination_class = None
@@ -32,6 +33,13 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
                     | Q(championship__participating_countries=cid)
                     | Q(country_id=cid)
                 ).distinct()
+            except (TypeError, ValueError):
+                pass  # ignore malformed params instead of 500ing
+        team = self.request.query_params.get('team')
+        if team:
+            # A club/academy's events: custom entries pinned to it.
+            try:
+                qs = qs.filter(team_id=int(team))
             except (TypeError, ValueError):
                 pass  # ignore malformed params instead of 500ing
         month = self.request.query_params.get('month')

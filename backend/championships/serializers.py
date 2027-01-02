@@ -64,6 +64,15 @@ class ChampionshipDetailSerializer(serializers.ModelSerializer):
     sub_classification_name = serializers.CharField(source='sub_classification.name', read_only=True, default=None)
     participating_countries_detail = CountrySerializer(source='participating_countries', many=True, read_only=True)
 
+    def validate(self, attrs):
+        # A regional meet's zone must be one of the host country's own zones.
+        zone = attrs.get('zone', getattr(self.instance, 'zone', None))
+        country = attrs.get('country', getattr(self.instance, 'country', None))
+        if zone and country and zone.country_id != country.id:
+            raise serializers.ValidationError(
+                {'zone': 'This zone belongs to another country.'})
+        return attrs
+
     class Meta:
         model = Championship
         fields = '__all__'

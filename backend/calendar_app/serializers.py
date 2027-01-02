@@ -11,6 +11,10 @@ class CalendarEventSerializer(serializers.ModelSerializer):
     classification_name = serializers.CharField(source='championship.classification.name', read_only=True, default=None)
     sub_classification_name = serializers.CharField(source='championship.sub_classification.name', read_only=True, default=None)
     participants = serializers.SerializerMethodField()
+    # Pinned club/academy identity, so calendar rows can label and link the
+    # organiser without a second request.
+    team_name = serializers.CharField(source='team.name', read_only=True, default=None)
+    team_is_academy = serializers.BooleanField(source='team.is_academy', read_only=True, default=None)
 
     def get_meet_photo(self, obj):
         champ = getattr(obj, 'championship', None)
